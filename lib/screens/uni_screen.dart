@@ -265,6 +265,70 @@ class _UniScreenState
     });
   }
 
+  void swapUnits() {
+
+    FocusScope.of(context)
+        .unfocus();
+
+    setState(() {
+
+      final int temp =
+          fromIndex;
+
+      fromIndex =
+          toIndex;
+
+      toIndex =
+          temp;
+
+      if (showResult) {
+
+        double value =
+            double.tryParse(
+              valueController.text,
+            ) ??
+                0;
+
+        if (value == 0) {
+
+          showResult =
+          false;
+
+          resultText =
+          '';
+
+          return;
+        }
+
+        List labels =
+        unitData[selectedCategory]
+        ['labels'];
+
+        List toBase =
+        unitData[selectedCategory]
+        ['toBase'];
+
+        double base =
+            value *
+                toBase[fromIndex];
+
+        double result =
+            base /
+                toBase[toIndex];
+
+        double finalResult =
+        double.parse(
+          result.toStringAsFixed(
+            8,
+          ),
+        );
+
+        resultText =
+        '$value ${labels[fromIndex]} = $finalResult ${labels[toIndex]}';
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
 
@@ -643,6 +707,55 @@ class _UniScreenState
                           ),
                         ),
                       ],
+                    ),
+                  ),
+
+                  const SizedBox(width: 12),
+
+                  Padding(
+
+                    padding:
+                    const EdgeInsets.only(
+                      top: 29,
+                    ),
+
+                    child:
+                    GestureDetector(
+
+                      onTap:
+                      swapUnits,
+
+                      child:
+                      Container(
+
+                        width: 46,
+
+                        height: 46,
+
+                        alignment:
+                        Alignment.center,
+
+                        decoration:
+                        BoxDecoration(
+
+                          color:
+                          Colors.orange,
+
+                          borderRadius:
+                          BorderRadius.circular(
+                            16,
+                          ),
+                        ),
+
+                        child:
+                        const Icon(
+
+                          Icons.swap_horiz,
+
+                          color:
+                          Colors.white,
+                        ),
+                      ),
                     ),
                   ),
 
