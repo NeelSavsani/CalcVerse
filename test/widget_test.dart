@@ -432,6 +432,24 @@ void main() {
     expect(find.text('lb'), findsWidgets);
   });
 
+  testWidgets('age calculator displays new layout without Wednesday badge',
+      (tester) async {
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+
+    await openScreen(tester, 'Age');
+
+    expect(find.text('Wednesday'), findsNothing);
+    expect(find.text('EXACT AGE'), findsOneWidget);
+    expect(find.text('Chronological'), findsOneWidget);
+    expect(find.text('Next Birthday'), findsOneWidget);
+    expect(find.text('Time Lived Summary'), findsOneWidget);
+    expect(find.text('Total Months'), findsOneWidget);
+    expect(find.text('Total Weeks'), findsOneWidget);
+    expect(find.text('Total Days'), findsOneWidget);
+    expect(find.text('Total Hours'), findsOneWidget);
+  });
+
   testWidgets('bmi screen calculates and renders gauge in dark mode',
       (tester) async {
     await tester.pumpWidget(const MyApp());

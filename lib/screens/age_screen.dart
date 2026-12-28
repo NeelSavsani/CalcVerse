@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+
 import '../widgets/app_drawer.dart';
 
 class AgeScreen extends StatefulWidget {
-
   final bool isDark;
   final VoidCallback toggleTheme;
 
@@ -13,761 +13,763 @@ class AgeScreen extends StatefulWidget {
   });
 
   @override
-  State<AgeScreen> createState() =>
-      _AgeScreenState();
+  State<AgeScreen> createState() => _AgeScreenState();
 }
 
-class _AgeScreenState
-    extends State<AgeScreen> {
+class _AgeScreenState extends State<AgeScreen> {
+  final GlobalKey<ScaffoldState> scaffoldKey = GlobalKey<ScaffoldState>();
 
-  final GlobalKey<ScaffoldState>
-  scaffoldKey =
-  GlobalKey<ScaffoldState>();
+  static const List<String> _weekdays = [
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+    'Sunday',
+  ];
+
+  static const List<String> _shortMonths = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
 
   DateTime? dob;
+  DateTime asOfDate = _dateOnly(DateTime.now());
 
-  DateTime? targetDate;
+  static DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
-  bool showResult = false;
+  String _formatDate(DateTime d) {
+    final String day = d.day.toString().padLeft(2, '0');
+    final String month = d.month.toString().padLeft(2, '0');
+    return '$day-$month-${d.year}';
+  }
 
-  List<List<String>> results = [];
+  String _formatCommas(int value) {
+    final String digits = value.toString();
+    final StringBuffer buffer = StringBuffer();
+    for (int i = 0; i < digits.length; i++) {
+      final int remaining = digits.length - i;
+      buffer.write(digits[i]);
+      if (remaining > 1 && remaining % 3 == 1) {
+        buffer.write(',');
+      }
+    }
+    return buffer.toString();
+  }
 
-  Future<void> pickDate(
-      bool isDob,
-      ) async {
+  Future<void> _pickDate(bool isDob) async {
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final DateTime initial = isDob ? (dob ?? DateTime(2000, 1, 1)) : asOfDate;
 
-    DateTime initialDate =
-    DateTime.now();
-
-    DateTime firstDate =
-    DateTime(1900);
-
-    DateTime lastDate =
-    DateTime(2100);
-
-    final DateTime? picked =
-    await showDatePicker(
-
+    final DateTime? picked = await showDatePicker(
       context: context,
-
-      initialDate:
-      initialDate,
-
-      firstDate:
-      firstDate,
-
-      lastDate:
-      lastDate,
+      initialDate: initial,
+      firstDate: DateTime(1900),
+      lastDate: DateTime(2100),
+      builder: (dialogContext, child) {
+        return Theme(
+          data: Theme.of(dialogContext).copyWith(
+            colorScheme: isDark
+                ? const ColorScheme.dark(
+                    primary: Color(0xFF22D3EE),
+                    onPrimary: Color(0xFF0B1426),
+                    surface: Color(0xFF101E38),
+                    onSurface: Colors.white,
+                  )
+                : const ColorScheme.light(
+                    primary: Color(0xFF0284C7),
+                    onPrimary: Colors.white,
+                    surface: Colors.white,
+                    onSurface: Color(0xFF0F172A),
+                  ),
+          ),
+          child: child!,
+        );
+      },
     );
 
-    if (picked != null) {
-
+    if (picked != null && mounted) {
       setState(() {
-
         if (isDob) {
-
-          dob = picked;
-
+          dob = _dateOnly(picked);
         } else {
-
-          targetDate = picked;
+          asOfDate = _dateOnly(picked);
         }
       });
     }
   }
 
-  void clearAll() {
-
+  void _clearAll() {
     setState(() {
-
       dob = null;
-
-      targetDate = null;
-
-      showResult = false;
-
-      results.clear();
+      asOfDate = _dateOnly(DateTime.now());
     });
   }
 
-  void calculateAge() {
-
+  ({
+    int years,
+    int months,
+    int days,
+    int totalMonths,
+    int totalWeeks,
+    int totalDays,
+    int totalHours,
+    DateTime nextBirthday,
+    int nextMonths,
+    int nextDays,
+  })? _computeAge() {
     if (dob == null) {
+      return null;
+    }
+    final DateTime birth = _dateOnly(dob!);
+    final DateTime target = _dateOnly(asOfDate);
 
-      return;
+    if (target.isBefore(birth)) {
+      return null;
     }
 
-    final DateTime now = DateTime.now();
-
-    final DateTime dobDate = DateTime(
-      dob!.year,
-      dob!.month,
-      dob!.day,
-    );
-
-    final DateTime rawTarget = targetDate ?? now;
-    final DateTime target = DateTime(
-      rawTarget.year,
-      rawTarget.month,
-      rawTarget.day,
-    );
-
-    if (target.isBefore(dobDate)) {
-      setState(() {
-        showResult = false;
-        results.clear();
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Target date cannot be before Date of Birth.'),
-        ),
-      );
-      return;
-    }
-
-    int years =
-        target.year -
-            dobDate.year;
-
-    int months =
-        target.month -
-            dobDate.month;
-
-    int days =
-        target.day -
-            dobDate.day;
+    int years = target.year - birth.year;
+    int months = target.month - birth.month;
+    int days = target.day - birth.day;
 
     if (days < 0) {
-
       months--;
-
-      days += DateTime(
-
-        target.year,
-
-        target.month,
-
-        0,
-      ).day;
+      days += DateTime(target.year, target.month, 0).day;
     }
-
     if (months < 0) {
-
       years--;
-
       months += 12;
     }
 
-    int totalDays =
-        target
-            .difference(dobDate)
-            .inDays;
+    final int totalDays = target.difference(birth).inDays;
+    final int totalWeeks = totalDays ~/ 7;
+    final int totalMonths = years * 12 + months;
+    final int totalHours = totalDays * 24;
 
-    int totalWeeks =
-    (totalDays / 7)
-        .floor();
-
-    int totalMonths =
-        years * 12 + months;
-
-    int totalHours =
-        totalDays * 24;
-
-    DateTime nextBirthday =
-    DateTime(
-
-      target.year,
-
-      dobDate.month,
-
-      dobDate.day,
-    );
-
-    if (nextBirthday
-        .isBefore(target)) {
-
-      nextBirthday =
-          DateTime(
-
-            target.year + 1,
-
-            dobDate.month,
-
-            dobDate.day,
-          );
+    DateTime nextBirthday = DateTime(target.year, birth.month, birth.day);
+    if (nextBirthday.isBefore(target)) {
+      nextBirthday = DateTime(target.year + 1, birth.month, birth.day);
     }
 
-    int daysToBirthday =
-        nextBirthday
-            .difference(target)
-            .inDays;
+    int nextMonths = (nextBirthday.year - target.year) * 12 +
+        (nextBirthday.month - target.month);
+    int nextDays = nextBirthday.day - target.day;
+    if (nextDays < 0) {
+      nextMonths--;
+      final DateTime prevMonthEnd =
+          DateTime(nextBirthday.year, nextBirthday.month, 0);
+      nextDays += prevMonthEnd.day;
+    }
 
-    setState(() {
-
-      results = [
-
-        [
-          'Age',
-          '$years yrs, $months mo, $days days'
-        ],
-
-        [
-          'Total Days',
-          totalDays
-              .toString()
-        ],
-
-        [
-          'Total Weeks',
-          totalWeeks
-              .toString()
-        ],
-
-        [
-          'Total Months',
-          totalMonths
-              .toString()
-        ],
-
-        [
-          'Total Hours',
-          totalHours
-              .toString()
-        ],
-
-        [
-          'Days to Birthday',
-          '$daysToBirthday days'
-        ],
-      ];
-
-      showResult = true;
-    });
-  }
-
-  Widget buildDateField({
-
-    required String label,
-
-    required String value,
-
-    required VoidCallback onTap,
-
-    required Color cardColor,
-
-    required Color primaryText,
-
-    required Color secondaryText,
-  }) {
-
-    return Column(
-
-      crossAxisAlignment:
-      CrossAxisAlignment.start,
-
-      children: [
-
-        Text(
-
-          label,
-
-          style: TextStyle(
-
-            fontSize: 15,
-
-            fontWeight:
-            FontWeight.w500,
-
-            color:
-            secondaryText,
-          ),
-        ),
-
-        const SizedBox(height: 8),
-
-        GestureDetector(
-
-          onTap: onTap,
-
-          child: Container(
-
-            width:
-            double.infinity,
-
-            padding:
-            const EdgeInsets.symmetric(
-              horizontal: 18,
-              vertical: 18,
-            ),
-
-            decoration:
-            BoxDecoration(
-
-              color:
-              cardColor,
-
-              borderRadius:
-              BorderRadius.circular(
-                18,
-              ),
-            ),
-
-            child: Text(
-
-              value,
-
-              style: TextStyle(
-
-                color:
-                value ==
-                    'Select Date'
-
-                    ? secondaryText
-
-                    : primaryText,
-
-                fontSize: 16,
-              ),
-            ),
-          ),
-        ),
-      ],
+    return (
+      years: years,
+      months: months,
+      days: days,
+      totalMonths: totalMonths,
+      totalWeeks: totalWeeks,
+      totalDays: totalDays,
+      totalHours: totalHours,
+      nextBirthday: nextBirthday,
+      nextMonths: nextMonths,
+      nextDays: nextDays,
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-
-    final bool isDark =
-        Theme.of(context)
-            .brightness ==
-            Brightness.dark;
-
-    final Color bgColor =
-    isDark
-        ? const Color(
-        0xFF0D1326)
-        : Colors.white;
-
-    final Color cardColor =
-    isDark
-        ? const Color(
-        0xFF1A2238)
-        : const Color(
-        0xFFF4F4F4);
-
-    final Color primaryText =
-    isDark
-        ? Colors.white
-        : Colors.black;
-
-    final Color secondaryText =
-    isDark
-        ? Colors.grey.shade400
-        : Colors.grey.shade700;
-
-    return Scaffold(
-
-      resizeToAvoidBottomInset: false,
-
-      key: scaffoldKey,
-
-      backgroundColor:
-      bgColor,
-
-      drawer: const AppDrawer(
-        currentRoute:
-        AppDrawer.ageRoute,
+  Widget _buildCircleIconButton({
+    required IconData icon,
+    required VoidCallback onTap,
+    required Color bgColor,
+    required Color borderColor,
+    required Color iconColor,
+    String? tooltip,
+  }) {
+    final Widget button = Material(
+      color: bgColor,
+      shape: CircleBorder(side: BorderSide(color: borderColor, width: 1)),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: SizedBox(
+          width: 40,
+          height: 40,
+          child: Icon(icon, color: iconColor, size: 20),
+        ),
       ),
+    );
 
-      appBar: AppBar(
+    if (tooltip != null) {
+      return Tooltip(message: tooltip, child: button);
+    }
+    return button;
+  }
 
-        elevation: 0,
+  Widget _buildCard({
+    required Color color,
+    required Color borderColor,
+    required Widget child,
+    EdgeInsetsGeometry padding = const EdgeInsets.all(16),
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: padding,
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: borderColor, width: 1),
+      ),
+      child: child,
+    );
+  }
 
-        backgroundColor:
-        bgColor,
-
-        automaticallyImplyLeading:
-        false,
-
-        title: Row(
-
-          mainAxisAlignment:
-          MainAxisAlignment
-              .spaceBetween,
-
-          children: [
-
-            GestureDetector(
-
-              onTap: () {
-
-                FocusManager.instance.primaryFocus?.unfocus();
-
-                Future.delayed(
-                  const Duration(milliseconds: 100),
-                      () {
-                    if (mounted) {
-                      scaffoldKey.currentState?.openDrawer();
-                    }
-                  },
-                );
-              },
-
-              child: Icon(
-
-                Icons.menu,
-
-                color:
-                primaryText,
-              ),
+  Widget _buildDateBox({
+    required String label,
+    required String value,
+    required bool isPlaceholder,
+    required VoidCallback onTap,
+    required Color fillColor,
+    required Color primaryText,
+    required Color mutedText,
+  }) {
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w500,
+              color: mutedText,
             ),
-
-            Expanded(
-              child: Text(
-
-                "Age Calculator",
-
-                textAlign: TextAlign.center,
-
-                overflow: TextOverflow.ellipsis,
-
-                style: TextStyle(
-
-                  color:
-                  primaryText,
-
-                  fontWeight:
-                  FontWeight.bold,
+          ),
+          const SizedBox(height: 8),
+          Material(
+            color: fillColor,
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 13,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          value,
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                            color: isPlaceholder ? mutedText : primaryText,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Icon(
+                      Icons.calendar_today_outlined,
+                      size: 16,
+                      color: mutedText,
+                    ),
+                  ],
                 ),
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
 
-            IconButton(
-
-              onPressed: () {
-
-                widget
-                    .toggleTheme();
-
-                Future.delayed(
-
-                  const Duration(
-                    milliseconds: 50,
-                  ),
-
-                      () {
-
-                    if (mounted) {
-
-                      setState(() {});
-                    }
-                  },
-                );
-              },
-
-              icon: Icon(
-
-                isDark
-                    ? Icons.light_mode
-                    : Icons.dark_mode,
-
-                color:
-                primaryText,
+  Widget _buildAgeTile({
+    required String value,
+    required String unit,
+    required Color valueColor,
+    required Color bgColor,
+    required Color mutedText,
+  }) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          children: [
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                value,
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: 32,
+                  fontWeight: FontWeight.bold,
+                  color: valueColor,
+                ),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              unit,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w500,
+                color: mutedText,
               ),
             ),
           ],
         ),
       ),
+    );
+  }
 
+  Widget _buildSummaryTile({
+    required String label,
+    required String value,
+    required Color bgColor,
+    required Color primaryText,
+    required Color mutedText,
+  }) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: mutedText,
+              ),
+            ),
+            const SizedBox(height: 6),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                value,
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: primaryText,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final Color bgColor =
+        isDark ? const Color(0xFF0B1426) : const Color(0xFFF3F6FB);
+    final Color cardColor =
+        isDark ? const Color(0xFF101E38) : Colors.white;
+    final Color borderColor =
+        isDark ? const Color(0xFF1E3156) : const Color(0xFFDCE5F2);
+    final Color inputBg =
+        isDark ? const Color(0xFF162646) : const Color(0xFFF1F5F9);
+    final Color headerBtnBg =
+        isDark ? const Color(0xFF152441) : Colors.white;
+    final Color primaryText =
+        isDark ? Colors.white : const Color(0xFF0F172A);
+    final Color mutedText =
+        isDark ? const Color(0xFF8EA0BE) : const Color(0xFF64748B);
+
+    final Color cyan =
+        isDark ? const Color(0xFF22D3EE) : const Color(0xFF0284C7);
+    final Color mint =
+        isDark ? const Color(0xFF34D399) : const Color(0xFF059669);
+    final Color violet =
+        isDark ? const Color(0xFFA78BFA) : const Color(0xFF7C3AED);
+    final Color iconBadgeBg =
+        isDark ? const Color(0xFF0C3B47) : const Color(0xFFCCFBF1);
+    final Color iconBadgeColor =
+        isDark ? const Color(0xFF2DD4BF) : const Color(0xFF0F766E);
+
+    final Color clearBtnBg =
+        isDark ? const Color(0xFF3A1F2E) : const Color(0xFFFEE2E2);
+    final Color clearBtnBorder =
+        isDark ? const Color(0xFF562C42) : const Color(0xFFFECACA);
+    final Color clearBtnText =
+        isDark ? const Color(0xFFFB7185) : const Color(0xFFDC2626);
+
+    final bool isInvalidRange = dob != null && asOfDate.isBefore(dob!);
+    final data = _computeAge();
+
+    final String nextBdaySubtitle = data != null
+        ? '${_weekdays[data.nextBirthday.weekday - 1]}, '
+            '${_shortMonths[data.nextBirthday.month - 1]} '
+            '${data.nextBirthday.day}'
+        : 'Select Date of Birth';
+
+    final String nextBdayCountdown = data == null
+        ? '—'
+        : (data.nextMonths == 0 && data.nextDays == 0)
+            ? 'Today!'
+            : '${data.nextMonths}m ${data.nextDays}d';
+
+    return Scaffold(
+      key: scaffoldKey,
+      resizeToAvoidBottomInset: false,
+      backgroundColor: bgColor,
+      drawer: const AppDrawer(
+        currentRoute: AppDrawer.ageRoute,
+      ),
       body: SafeArea(
-
-        child:
-        SingleChildScrollView(
-
-          padding:
-          const EdgeInsets.all(
-            20,
-          ),
-
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
           child: Column(
-
-            crossAxisAlignment:
-            CrossAxisAlignment
-                .start,
-
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-
-              buildDateField(
-
-                label:
-                "Date of Birth",
-
-                value:
-                dob == null
-
-                    ? 'Select Date'
-
-                    : '${dob!.day}/${dob!.month}/${dob!.year}',
-
-                onTap: () {
-
-                  pickDate(true);
-                },
-
-                cardColor:
-                cardColor,
-
-                primaryText:
-                primaryText,
-
-                secondaryText:
-                secondaryText,
-              ),
-
-              const SizedBox(height: 20),
-
-              buildDateField(
-
-                label:
-                "Target Date",
-
-                value:
-                targetDate == null
-
-                    ? 'Today'
-
-                    : '${targetDate!.day}/${targetDate!.month}/${targetDate!.year}',
-
-                onTap: () {
-
-                  pickDate(false);
-                },
-
-                cardColor:
-                cardColor,
-
-                primaryText:
-                primaryText,
-
-                secondaryText:
-                secondaryText,
-              ),
-
-              const SizedBox(height: 28),
-
+              // HEADER
               Row(
-
                 children: [
-
+                  _buildCircleIconButton(
+                    icon: Icons.menu,
+                    bgColor: headerBtnBg,
+                    borderColor: borderColor,
+                    iconColor: primaryText,
+                    tooltip: 'Menu',
+                    onTap: () {
+                      FocusManager.instance.primaryFocus?.unfocus();
+                      Future.delayed(
+                        const Duration(milliseconds: 100),
+                        () {
+                          if (mounted) {
+                            scaffoldKey.currentState?.openDrawer();
+                          }
+                        },
+                      );
+                    },
+                  ),
+                  const SizedBox(width: 12),
                   Expanded(
-
-                    child:
-                    GestureDetector(
-
-                      onTap:
-                      calculateAge,
-
-                      child:
-                      Container(
-
-                        height: 58,
-
-                        alignment:
-                        Alignment.center,
-
-                        decoration:
-                        BoxDecoration(
-
-                          color:
-                          Colors.orange,
-
-                          borderRadius:
-                          BorderRadius.circular(
-                            18,
-                          ),
-                        ),
-
-                        child:
-                        const Text(
-
-                          "Calculate Age",
-
-                          style:
-                          TextStyle(
-
-                            fontSize:
-                            18,
-
-                            fontWeight:
-                            FontWeight.bold,
-
-                            color:
-                            Colors.white,
-                          ),
-                        ),
+                    child: Text(
+                      'Age Calculator',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: primaryText,
                       ),
                     ),
                   ),
-
-                  const SizedBox(width: 12),
-
-                  GestureDetector(
-
-                    onTap:
-                    clearAll,
-
-                    child:
-                    Container(
-
-                      height: 58,
-
-                      padding:
-                      const EdgeInsets.symmetric(
-                        horizontal: 22,
-                      ),
-
-                      alignment:
-                      Alignment.center,
-
-                      decoration:
-                      BoxDecoration(
-
-                        color:
-                        Colors.red,
-
-                        borderRadius:
-                        BorderRadius.circular(
-                          18,
-                        ),
-                      ),
-
-                      child:
-                      const Text(
-
-                        "AC",
-
-                        style:
-                        TextStyle(
-
-                          fontSize:
-                          18,
-
-                          fontWeight:
-                          FontWeight.bold,
-
-                          color:
-                          Colors.white,
-                        ),
-                      ),
-                    ),
+                  _buildCircleIconButton(
+                    icon: isDark
+                        ? Icons.wb_sunny_outlined
+                        : Icons.dark_mode_outlined,
+                    bgColor: headerBtnBg,
+                    borderColor: borderColor,
+                    iconColor: primaryText,
+                    tooltip: 'Toggle theme',
+                    onTap: widget.toggleTheme,
                   ),
                 ],
               ),
 
-              const SizedBox(height: 30),
+              const SizedBox(height: 16),
 
-              if (showResult)
-
-                GridView.builder(
-
-                  shrinkWrap: true,
-
-                  primary: false,
-
-                  physics:
-                  const NeverScrollableScrollPhysics(),
-
-                  itemCount:
-                  results.length,
-
-                  gridDelegate:
-                  const SliverGridDelegateWithFixedCrossAxisCount(
-
-                    crossAxisCount: 2,
-
-                    crossAxisSpacing:
-                    12,
-
-                    mainAxisSpacing:
-                    12,
-
-                    childAspectRatio:
-                    1.25,
-                  ),
-
-                  itemBuilder:
-                      (context, index) {
-
-                    return Container(
-
-                      padding:
-                      const EdgeInsets.all(
-                        18,
-                      ),
-
-                      decoration:
-                      BoxDecoration(
-
-                        color:
-                        cardColor,
-
-                        borderRadius:
-                        BorderRadius.circular(
-                          22,
+              // DATE PICKER CARD
+              _buildCard(
+                color: cardColor,
+                borderColor: borderColor,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        _buildDateBox(
+                          label: 'Date of Birth',
+                          value: dob != null ? _formatDate(dob!) : 'Select',
+                          isPlaceholder: dob == null,
+                          onTap: () => _pickDate(true),
+                          fillColor: inputBg,
+                          primaryText: primaryText,
+                          mutedText: mutedText,
                         ),
-                      ),
-
-                      child: Column(
-
-                        mainAxisAlignment:
-                        MainAxisAlignment.center,
-
-                        crossAxisAlignment:
-                        CrossAxisAlignment.start,
-
-                        children: [
-
-                          Text(
-
-                            results[index][0],
-
-                            style:
-                            TextStyle(
-
-                              fontSize:
-                              14,
-
-                              color:
-                              secondaryText,
+                        const SizedBox(width: 12),
+                        _buildDateBox(
+                          label: 'As of Date',
+                          value: _formatDate(asOfDate),
+                          isPlaceholder: false,
+                          onTap: () => _pickDate(false),
+                          fillColor: inputBg,
+                          primaryText: primaryText,
+                          mutedText: mutedText,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    SizedBox(
+                      height: 46,
+                      child: ElevatedButton(
+                        onPressed: _clearAll,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: clearBtnBg,
+                          foregroundColor: clearBtnText,
+                          elevation: 3,
+                          shadowColor: Colors.black.withValues(alpha: 0.35),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            side: BorderSide(
+                              color: clearBtnBorder,
+                              width: 1.5,
                             ),
                           ),
+                        ),
+                        child: const Text(
+                          'AC',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
 
-                          const SizedBox(
-                              height: 10),
+              if (isInvalidRange) ...[
+                const SizedBox(height: 12),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Text(
+                    'As of Date cannot be before Date of Birth.',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: clearBtnText,
+                    ),
+                  ),
+                ),
+              ],
 
+              const SizedBox(height: 14),
+
+              // EXACT AGE CARD
+              _buildCard(
+                color: cardColor,
+                borderColor: borderColor,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'EXACT AGE',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: 0.8,
+                            color: mutedText,
+                          ),
+                        ),
+                        Text(
+                          'Chronological',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: mint,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        _buildAgeTile(
+                          value: data != null ? '${data.years}' : '—',
+                          unit: 'Years',
+                          valueColor: cyan,
+                          bgColor: inputBg,
+                          mutedText: mutedText,
+                        ),
+                        const SizedBox(width: 10),
+                        _buildAgeTile(
+                          value: data != null ? '${data.months}' : '—',
+                          unit: 'Months',
+                          valueColor: primaryText,
+                          bgColor: inputBg,
+                          mutedText: mutedText,
+                        ),
+                        const SizedBox(width: 10),
+                        _buildAgeTile(
+                          value: data != null ? '${data.days}' : '—',
+                          unit: 'Days',
+                          valueColor: primaryText,
+                          bgColor: inputBg,
+                          mutedText: mutedText,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 14),
+
+              // NEXT BIRTHDAY CARD
+              _buildCard(
+                color: cardColor,
+                borderColor: borderColor,
+                child: Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: iconBadgeBg,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.celebration_outlined,
+                        color: iconBadgeColor,
+                        size: 22,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                           Text(
-
-                            results[index][1],
-
-                            style:
-                            TextStyle(
-
-                              fontSize:
-                              18,
-
-                              fontWeight:
-                              FontWeight.bold,
-
-                              color:
-                              primaryText,
+                            'Next Birthday',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                              color: primaryText,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            nextBdaySubtitle,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: mutedText,
                             ),
                           ),
                         ],
                       ),
-                    );
-                  },
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      nextBdayCountdown,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: violet,
+                      ),
+                    ),
+                  ],
                 ),
+              ),
+
+              const SizedBox(height: 14),
+
+              // TIME LIVED SUMMARY CARD
+              _buildCard(
+                color: cardColor,
+                borderColor: borderColor,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Time Lived Summary',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: primaryText,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        _buildSummaryTile(
+                          label: 'Total Months',
+                          value: data != null
+                              ? _formatCommas(data.totalMonths)
+                              : '—',
+                          bgColor: inputBg,
+                          primaryText: primaryText,
+                          mutedText: mutedText,
+                        ),
+                        const SizedBox(width: 10),
+                        _buildSummaryTile(
+                          label: 'Total Weeks',
+                          value: data != null
+                              ? _formatCommas(data.totalWeeks)
+                              : '—',
+                          bgColor: inputBg,
+                          primaryText: primaryText,
+                          mutedText: mutedText,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        _buildSummaryTile(
+                          label: 'Total Days',
+                          value: data != null
+                              ? _formatCommas(data.totalDays)
+                              : '—',
+                          bgColor: inputBg,
+                          primaryText: primaryText,
+                          mutedText: mutedText,
+                        ),
+                        const SizedBox(width: 10),
+                        _buildSummaryTile(
+                          label: 'Total Hours',
+                          value: data != null
+                              ? _formatCommas(data.totalHours)
+                              : '—',
+                          bgColor: inputBg,
+                          primaryText: primaryText,
+                          mutedText: mutedText,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
         ),

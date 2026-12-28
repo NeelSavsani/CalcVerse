@@ -411,10 +411,6 @@ class _UniScreenState extends State<UniScreen> {
 
     final Color cyan =
         isDark ? const Color(0xFF22D3EE) : const Color(0xFF0284C7);
-    final Color badgeBg =
-        isDark ? const Color(0xFF0C3B47) : const Color(0xFFCCFBF1);
-    final Color badgeText =
-        isDark ? const Color(0xFF2DD4BF) : const Color(0xFF0F766E);
 
     final Color clearBtnBg =
         isDark ? const Color(0xFF3A1F2E) : const Color(0xFFFEE2E2);
@@ -478,25 +474,6 @@ class _UniScreenState extends State<UniScreen> {
                       ),
                     ),
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    decoration: ShapeDecoration(
-                      color: badgeBg,
-                      shape: const StadiumBorder(),
-                    ),
-                    child: Text(
-                      selectedCategory.label,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: badgeText,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
                   _buildCircleIconButton(
                     icon: isDark
                         ? Icons.wb_sunny_outlined
