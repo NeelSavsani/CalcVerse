@@ -12,6 +12,7 @@ class AppDrawer extends StatelessWidget {
   static const String unitRoute = '/unit';
   static const String ageRoute = '/age';
   static const String bmiRoute = '/bmi';
+  static const String settingsRoute = '/settings';
 
   final String currentRoute;
 
@@ -315,6 +316,16 @@ class AppDrawer extends StatelessWidget {
                         iconBgColor: tealBg,
                         title: 'BMI',
                         routeName: bmiRoute,
+                        isDark: isDark,
+                        primaryText: primaryText,
+                      ),
+                      _buildDrawerTile(
+                        context: context,
+                        icon: Icons.settings_outlined,
+                        iconColor: blueIcon,
+                        iconBgColor: blueBg,
+                        title: 'Settings',
+                        routeName: settingsRoute,
                         isDark: isDark,
                         primaryText: primaryText,
                       ),

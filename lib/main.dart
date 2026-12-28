@@ -11,6 +11,7 @@ import 'screens/uni_screen.dart';
 import 'widgets/app_drawer.dart';
 import 'screens/age_screen.dart';
 import 'screens/bmi_screen.dart';
+import 'screens/settings_screen.dart';
 
 void main() {
 
@@ -33,13 +34,20 @@ class MyApp extends StatefulWidget {
 class _MyAppState
     extends State<MyApp> {
 
-  bool isDark = true;
+  ThemeMode themeMode = ThemeMode.dark;
+
+  bool get isDark => themeMode == ThemeMode.dark;
+
+  void setThemeMode(ThemeMode mode) {
+    setState(() {
+      themeMode = mode;
+    });
+  }
 
   void toggleTheme() {
-
     setState(() {
-
-      isDark = !isDark;
+      themeMode =
+          themeMode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
     });
   }
 
@@ -114,10 +122,7 @@ class _MyAppState
         ),
       ),
 
-      themeMode:
-      isDark
-          ? ThemeMode.dark
-          : ThemeMode.light,
+      themeMode: themeMode,
 
       initialRoute:
       AppDrawer.basicCalculatorRoute,
@@ -242,6 +247,16 @@ class _MyAppState
 
           toggleTheme:
           toggleTheme,
+        ),
+
+        // SETTINGS
+        AppDrawer.settingsRoute:
+
+            (_) => SettingsScreen(
+
+          themeMode: themeMode,
+
+          onThemeModeChanged: setThemeMode,
         ),
       },
     );

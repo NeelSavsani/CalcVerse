@@ -28,6 +28,8 @@ dependencies:
 
   # Animations
   animated_toggle_switch: ^0.8.3
+  url_launcher: ^6.3.3
+  share_plus: ^13.3.1
 
 dev_dependencies:
   flutter_test:

@@ -49,6 +49,7 @@ void main() {
       'Unit': 'Unit Converter',
       'Age': 'Age Calculator',
       'BMI': 'BMI Calculator',
+      'Settings': 'Settings',
       'Basic': 'AC',
     };
 
@@ -450,7 +451,60 @@ void main() {
     expect(find.text('Total Hours'), findsOneWidget);
   });
 
-  testWidgets('bmi screen calculates and renders gauge in dark mode',
+  testWidgets('settings screen items and sub-screens work properly',
+      (tester) async {
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+
+    await openScreen(tester, 'Settings');
+
+    // No theme toggle icon in Settings header
+    expect(find.byIcon(Icons.wb_sunny_outlined), findsNothing);
+    expect(find.byIcon(Icons.dark_mode_outlined), findsNothing);
+
+    final expected = [
+      'Theme',
+      'Feedback',
+      'Rate Us',
+      'More Apps',
+      'Privacy and Policy',
+      'Share App',
+    ];
+
+    double lastY = -1;
+    for (final label in expected) {
+      final finder = find.text(label);
+      expect(finder, findsOneWidget);
+      final double y = tester.getTopLeft(finder).dy;
+      expect(y, greaterThan(lastY));
+      lastY = y;
+    }
+
+    // Rate Us shows coming soon
+    await tester.tap(find.text('Rate Us'));
+    await tester.pump();
+    expect(find.text('Feature coming soon'), findsOneWidget);
+
+    // Theme sub-screen shows 3 options and updates theme
+    await tester.tap(find.text('Theme'));
+    await tester.pumpAndSettle();
+    expect(find.text('System default'), findsOneWidget);
+    expect(find.text('Dark'), findsOneWidget);
+    expect(find.text('Light'), findsOneWidget);
+
+    await tester.tap(find.text('Light'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('Light'), findsOneWidget);
+
+    // More Apps sub-screen shows SamVibhag
+    await tester.tap(find.text('More Apps'));
+    await tester.pumpAndSettle();
+    expect(find.text('SamVibhag'), findsOneWidget);
+  });
+
+  testWidgets('bmi screen calculates live with scale bar and healthy range',
       (tester) async {
     await tester.pumpWidget(const MyApp());
     await tester.pumpAndSettle();
@@ -459,11 +513,16 @@ void main() {
 
     final fields = find.byType(TextField);
     await tester.enterText(fields.at(0), '175');
-    await tester.enterText(fields.at(1), '70');
-    await tester.tap(find.text('Calculate'));
-    await tester.pumpAndSettle();
+    await tester.enterText(fields.at(1), '68');
+    await tester.pump();
 
-    expect(find.text('22.9'), findsOneWidget);
-    expect(find.text('Normal'), findsOneWidget);
+    expect(find.text('22.2'), findsOneWidget);
+    expect(find.text('Normal Weight'), findsNWidgets(2)); // badge + legend
+    expect(find.text('56.7 - 76.3 kg'), findsOneWidget);
+
+    await tester.tap(find.text('AC'));
+    await tester.pump();
+    expect(find.text('22.2'), findsNothing);
+    expect(find.text('56.7 - 76.3 kg'), findsNothing);
   });
 }
