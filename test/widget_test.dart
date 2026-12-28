@@ -78,8 +78,9 @@ void main() {
     expect(find.text('0.5479'), findsOneWidget);
     expect(find.text('1.1402'), findsOneWidget);
     expect(find.text('0.4805'), findsOneWidget);
-    expect(find.text('Domain'), findsNWidgets(2));
-    expect(find.text('88.09°'), findsOneWidget);
+    expect(find.text('sin⁻¹(x)'), findsNothing);
+    expect(find.text('cos⁻¹(x)'), findsNothing);
+    expect(find.text('tan⁻¹(x)'), findsNothing);
 
     // tan(90 deg) is Undefined
     await tester.enterText(fields.at(0), '90');
@@ -89,9 +90,10 @@ void main() {
     // AC button clears input
     await tester.tap(find.text('AC'));
     await tester.pump();
-    expect(find.text('Domain'), findsNothing);
+    expect(find.text('Undefined'), findsNothing);
 
-    // Triangle tab: 3-4-5 right triangle
+    // Triangle tab: enter any 2 values (a=3, b=4) -> c=5.00, θ=36.87°
+    // Remaining 2 fields must be disabled
     await tester.tap(find.text('Triangle'));
     await tester.pumpAndSettle();
     final triFields = find.byType(TextField);
@@ -100,6 +102,37 @@ void main() {
     await tester.pump();
     expect(find.text('5.00'), findsOneWidget);
     expect(find.text('36.87°'), findsOneWidget);
+    expect(find.text('Formula'), findsOneWidget);
+    expect(find.text('sin(θ) = a / c'), findsOneWidget);
+    expect(find.text('a² + b² = c²'), findsOneWidget);
+    expect(tester.widget<TextField>(triFields.at(0)).enabled, isTrue);
+    expect(tester.widget<TextField>(triFields.at(1)).enabled, isTrue);
+    expect(tester.widget<TextField>(triFields.at(2)).enabled, isFalse);
+    expect(tester.widget<TextField>(triFields.at(3)).enabled, isFalse);
+
+    // Clear with AC -> all 4 fields re-enable, then solve using c=10 & θ=30°
+    await tester.tap(find.text('AC'));
+    await tester.pump();
+    expect(tester.widget<TextField>(triFields.at(2)).enabled, isTrue);
+    expect(tester.widget<TextField>(triFields.at(3)).enabled, isTrue);
+    await tester.enterText(triFields.at(2), '10');
+    await tester.enterText(triFields.at(3), '30');
+    await tester.pump();
+    expect(find.text('5.00'), findsOneWidget);
+    expect(find.text('8.66'), findsOneWidget);
+    expect(tester.widget<TextField>(triFields.at(0)).enabled, isFalse);
+    expect(tester.widget<TextField>(triFields.at(1)).enabled, isFalse);
+
+    // Invalid: hypotenuse <= leg shows error
+    await tester.tap(find.text('AC'));
+    await tester.pump();
+    await tester.enterText(triFields.at(0), '6');
+    await tester.enterText(triFields.at(2), '4');
+    await tester.pump();
+    expect(
+      find.text('Hypotenuse (c) must be greater than Opposite (a).'),
+      findsOneWidget,
+    );
 
     // Deg <-> Rad tab: 180 -> 3.1416
     await tester.tap(find.text('Deg ↔ Rad'));
