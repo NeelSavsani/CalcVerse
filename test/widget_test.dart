@@ -410,6 +410,28 @@ void main() {
     expect(find.text('0.003906'), findsNWidgets(2)); // To field + GB row
   });
 
+  testWidgets('unit converter handles 10 km to quick equivalents and category switch',
+      (tester) async {
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+
+    await openScreen(tester, 'Unit');
+
+    await tester.enterText(find.byType(TextField), '10');
+    await tester.pump();
+
+    expect(find.text('Quick Equivalents'), findsOneWidget);
+    expect(find.text('6.2137'), findsNWidgets(2)); // To field + mi row
+    expect(find.text('10,000'), findsOneWidget);
+    expect(find.text('1,000,000'), findsOneWidget);
+    expect(find.text('10,000,000'), findsOneWidget);
+
+    await tester.tap(find.text('Weight'));
+    await tester.pump();
+    expect(find.text('kg'), findsWidgets);
+    expect(find.text('lb'), findsWidgets);
+  });
+
   testWidgets('bmi screen calculates and renders gauge in dark mode',
       (tester) async {
     await tester.pumpWidget(const MyApp());

@@ -1,8 +1,28 @@
 import 'package:flutter/material.dart';
+
 import '../widgets/app_drawer.dart';
 
-class UniScreen extends StatefulWidget {
+class _UnitItem {
+  final String symbol;
+  final String name;
+  final double toBase;
 
+  const _UnitItem(this.symbol, this.name, this.toBase);
+}
+
+enum _UnitCategory {
+  length('Length'),
+  weight('Weight'),
+  area('Area'),
+  volume('Volume'),
+  speed('Speed'),
+  time('Time');
+
+  final String label;
+  const _UnitCategory(this.label);
+}
+
+class UniScreen extends StatefulWidget {
   final bool isDark;
   final VoidCallback toggleTheme;
 
@@ -13,186 +33,75 @@ class UniScreen extends StatefulWidget {
   });
 
   @override
-  State<UniScreen> createState() =>
-      _UniScreenState();
+  State<UniScreen> createState() => _UniScreenState();
 }
 
-class _UniScreenState
-    extends State<UniScreen> {
+class _UniScreenState extends State<UniScreen> {
+  final GlobalKey<ScaffoldState> scaffoldKey = GlobalKey<ScaffoldState>();
+  final TextEditingController valueController = TextEditingController();
 
-  final GlobalKey<ScaffoldState>
-  scaffoldKey =
-  GlobalKey<ScaffoldState>();
+  _UnitCategory selectedCategory = _UnitCategory.length;
+  int fromIndex = 0; // km
+  int toIndex = 4; // mi
+  bool isFromMenuOpen = false;
+  bool isToMenuOpen = false;
 
-  final TextEditingController
-  valueController =
-  TextEditingController();
-
-  String selectedCategory =
-      'length';
-
-  int fromIndex = 0;
-
-  int toIndex = 1;
-
-  bool showResult = false;
-
-  String resultText = '';
-
-  final Map<String, dynamic>
-  unitData = {
-
-    'length': {
-
-      'labels': [
-
-        'Millimeter',
-        'Centimeter',
-        'Meter',
-        'Kilometer',
-        'Inch',
-        'Foot',
-        'Yard',
-        'Mile',
-      ],
-
-      'toBase': [
-
-        0.001,
-        0.01,
-        1,
-        1000,
-        0.0254,
-        0.3048,
-        0.9144,
-        1609.344,
-      ],
-    },
-
-    'weight': {
-
-      'labels': [
-
-        'Milligram',
-        'Gram',
-        'Kilogram',
-        'Tonne',
-        'Ounce',
-        'Pound',
-      ],
-
-      'toBase': [
-
-        0.000001,
-        0.001,
-        1,
-        1000,
-        0.0283495,
-        0.453592,
-      ],
-    },
-
-    'speed': {
-
-      'labels': [
-
-        'm/s',
-        'km/h',
-        'mph',
-        'Knot',
-        'ft/s',
-      ],
-
-      'toBase': [
-
-        1,
-        0.27778,
-        0.44704,
-        0.514444,
-        0.3048,
-      ],
-    },
-
-    'area': {
-
-      'labels': [
-
-        'mm²',
-        'cm²',
-        'm²',
-        'km²',
-        'in²',
-        'ft²',
-        'Acre',
-        'Hectare',
-      ],
-
-      'toBase': [
-
-        0.000001,
-        0.0001,
-        1,
-        1000000,
-        0.00064516,
-        0.092903,
-        4046.86,
-        10000,
-      ],
-    },
-
-    'volume': {
-
-      'labels': [
-
-        'mL',
-        'Liter',
-        'm³',
-        'cm³',
-        'fl oz',
-        'Cup',
-        'Pint',
-        'Gallon',
-      ],
-
-      'toBase': [
-
-        0.001,
-        1,
-        1000,
-        0.001,
-        0.0295735,
-        0.236588,
-        0.473176,
-        3.78541,
-      ],
-    },
-
-    'time': {
-
-      'labels': [
-
-        'Millisecond',
-        'Second',
-        'Minute',
-        'Hour',
-        'Day',
-        'Week',
-        'Month',
-        'Year',
-      ],
-
-      'toBase': [
-
-        0.001,
-        1,
-        60,
-        3600,
-        86400,
-        604800,
-        2629746,
-        31556952,
-      ],
-    },
+  static const Map<_UnitCategory, List<_UnitItem>> _unitData = {
+    _UnitCategory.length: [
+      _UnitItem('km', 'Kilometer', 1000.0),
+      _UnitItem('m', 'Meter', 1.0),
+      _UnitItem('cm', 'Centimeter', 0.01),
+      _UnitItem('mm', 'Millimeter', 0.001),
+      _UnitItem('mi', 'Mile', 1609.344),
+      _UnitItem('yd', 'Yard', 0.9144),
+      _UnitItem('ft', 'Foot', 0.3048),
+      _UnitItem('in', 'Inch', 0.0254),
+    ],
+    _UnitCategory.weight: [
+      _UnitItem('kg', 'Kilogram', 1.0),
+      _UnitItem('g', 'Gram', 0.001),
+      _UnitItem('mg', 'Milligram', 0.000001),
+      _UnitItem('t', 'Tonne', 1000.0),
+      _UnitItem('oz', 'Ounce', 0.0283495),
+      _UnitItem('lb', 'Pound', 0.453592),
+    ],
+    _UnitCategory.area: [
+      _UnitItem('m²', 'Square Meter', 1.0),
+      _UnitItem('km²', 'Square Kilometer', 1000000.0),
+      _UnitItem('cm²', 'Square Centimeter', 0.0001),
+      _UnitItem('mm²', 'Square Millimeter', 0.000001),
+      _UnitItem('in²', 'Square Inch', 0.00064516),
+      _UnitItem('ft²', 'Square Foot', 0.092903),
+      _UnitItem('acre', 'Acre', 4046.86),
+      _UnitItem('ha', 'Hectare', 10000.0),
+    ],
+    _UnitCategory.volume: [
+      _UnitItem('L', 'Liter', 1.0),
+      _UnitItem('mL', 'Milliliter', 0.001),
+      _UnitItem('m³', 'Cubic Meter', 1000.0),
+      _UnitItem('cm³', 'Cubic Centimeter', 0.001),
+      _UnitItem('fl oz', 'Fluid Ounce', 0.0295735),
+      _UnitItem('cup', 'Cup', 0.236588),
+      _UnitItem('pt', 'Pint', 0.473176),
+      _UnitItem('gal', 'Gallon', 3.78541),
+    ],
+    _UnitCategory.speed: [
+      _UnitItem('km/h', 'Kilometers/Hour', 1 / 3.6),
+      _UnitItem('m/s', 'Meters/Second', 1.0),
+      _UnitItem('mph', 'Miles/Hour', 0.44704),
+      _UnitItem('kn', 'Knot', 0.514444),
+      _UnitItem('ft/s', 'Feet/Second', 0.3048),
+    ],
+    _UnitCategory.time: [
+      _UnitItem('hr', 'Hour', 3600.0),
+      _UnitItem('min', 'Minute', 60.0),
+      _UnitItem('s', 'Second', 1.0),
+      _UnitItem('ms', 'Millisecond', 0.001),
+      _UnitItem('day', 'Day', 86400.0),
+      _UnitItem('wk', 'Week', 604800.0),
+      _UnitItem('mo', 'Month', 2629746.0),
+      _UnitItem('yr', 'Year', 31556952.0),
+    ],
   };
 
   @override
@@ -201,955 +110,750 @@ class _UniScreenState
     super.dispose();
   }
 
-  String formatValue(double value) {
+  void _selectCategory(_UnitCategory category) {
+    if (category == selectedCategory) {
+      return;
+    }
+    setState(() {
+      selectedCategory = category;
+      fromIndex = 0;
+      toIndex = switch (category) {
+        _UnitCategory.length => 4, // mi
+        _UnitCategory.weight => 5, // lb
+        _UnitCategory.area => 5, // ft²
+        _UnitCategory.volume => 7, // gal
+        _UnitCategory.speed => 1, // m/s
+        _UnitCategory.time => 1, // min
+      };
+    });
+  }
+
+  void _clearAll() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      valueController.clear();
+    });
+  }
+
+  void _swapUnits() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      final int temp = fromIndex;
+      fromIndex = toIndex;
+      toIndex = temp;
+    });
+  }
+
+  String _addCommas(String intPart) {
+    final StringBuffer buffer = StringBuffer();
+    for (int i = 0; i < intPart.length; i++) {
+      final int remaining = intPart.length - i;
+      buffer.write(intPart[i]);
+      if (remaining > 1 && remaining % 3 == 1) {
+        buffer.write(',');
+      }
+    }
+    return buffer.toString();
+  }
+
+  String _formatValue(double value) {
+    if (!value.isFinite) {
+      return '—';
+    }
     if (value == 0) {
       return '0';
     }
-    if (value.abs() < 1e-6) {
+
+    final double abs = value.abs();
+    if (abs >= 1e15 || abs < 1e-6) {
       return value.toStringAsExponential(4);
     }
-    final String formatted = value.toStringAsFixed(8);
-    if (formatted.contains('e') || formatted.contains('E')) {
-      return formatted;
+
+    final int decimals = abs >= 10000 ? 4 : (abs >= 100 ? 4 : 4);
+    final String fixed = value.toStringAsFixed(decimals);
+    if (fixed.contains('e') || fixed.contains('E')) {
+      return fixed;
     }
-    return formatted
+    final String trimmed = fixed
         .replaceAll(RegExp(r'0+$'), '')
         .replaceAll(RegExp(r'\.$'), '');
-  }
-
-  void clearAll() {
-
-    FocusScope.of(context)
-        .unfocus();
-
-    valueController.clear();
-
-    setState(() {
-
-      selectedCategory =
-      'length';
-
-      fromIndex = 0;
-
-      toIndex = 1;
-
-      showResult = false;
-
-      resultText = '';
-    });
-  }
-
-  void convertUnit() {
-
-    FocusScope.of(context)
-        .unfocus();
-
-    final double? value =
-        double.tryParse(
-          valueController.text.trim(),
-        );
-
-    if (value == null) {
-
-      setState(() {
-        showResult = false;
-        resultText = '';
-      });
-
-      return;
+    final List<String> parts = trimmed.split('.');
+    final bool isNeg = parts[0].startsWith('-');
+    final String intDigits = isNeg ? parts[0].substring(1) : parts[0];
+    final String formattedInt = '${isNeg ? '-' : ''}${_addCommas(intDigits)}';
+    if (parts.length > 1) {
+      return '$formattedInt.${parts[1]}';
     }
-
-    List labels =
-    unitData[selectedCategory]
-    ['labels'];
-
-    List toBase =
-    unitData[selectedCategory]
-    ['toBase'];
-
-    double base =
-        value *
-            toBase[fromIndex];
-
-    double result =
-        base /
-            toBase[toIndex];
-
-    setState(() {
-
-      resultText =
-      '${formatValue(value)} ${labels[fromIndex]} = ${formatValue(result)} ${labels[toIndex]}';
-
-      showResult = true;
-    });
+    return formattedInt;
   }
 
-  void swapUnits() {
+  Widget _buildCircleIconButton({
+    required IconData icon,
+    required VoidCallback onTap,
+    required Color bgColor,
+    required Color borderColor,
+    required Color iconColor,
+    String? tooltip,
+  }) {
+    final Widget button = Material(
+      color: bgColor,
+      shape: CircleBorder(side: BorderSide(color: borderColor, width: 1)),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: SizedBox(
+          width: 40,
+          height: 40,
+          child: Icon(icon, color: iconColor, size: 20),
+        ),
+      ),
+    );
 
-    FocusScope.of(context)
-        .unfocus();
+    if (tooltip != null) {
+      return Tooltip(message: tooltip, child: button);
+    }
+    return button;
+  }
 
-    setState(() {
+  Widget _buildCard({
+    required Color color,
+    required Color borderColor,
+    required Widget child,
+    EdgeInsetsGeometry padding = const EdgeInsets.all(16),
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: padding,
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: borderColor, width: 1),
+      ),
+      child: child,
+    );
+  }
 
-      final int temp =
-          fromIndex;
+  Widget _buildCategoryPill({
+    required _UnitCategory category,
+    required bool isDark,
+    required Color cardColor,
+    required Color borderColor,
+    required Color primaryText,
+    required Color mutedText,
+    required Color cyan,
+  }) {
+    final bool isActive = category == selectedCategory;
+    final Color bg = isActive
+        ? (isDark ? const Color(0xFF0E2D45) : const Color(0xFFE0F2FE))
+        : cardColor;
+    final Color border = isActive ? cyan : borderColor;
+    final Color textColor = isActive ? cyan : mutedText;
 
-      fromIndex =
-          toIndex;
+    return Expanded(
+      child: Material(
+        color: bg,
+        shape: StadiumBorder(side: BorderSide(color: border, width: 1)),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: () => _selectCategory(category),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 9),
+            child: Text(
+              category.label,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
+                color: textColor,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
-      toIndex =
-          temp;
+  Widget _buildUnitSelector({
+    required List<_UnitItem> units,
+    required int selectedIndex,
+    required bool isOpen,
+    required VoidCallback onOpened,
+    required VoidCallback onCanceled,
+    required ValueChanged<int> onSelected,
+    required bool isDark,
+    required Color cardColor,
+    required Color borderColor,
+    required Color pillBg,
+    required Color primaryText,
+    required Color accent,
+  }) {
+    final Color activeBg =
+        isDark ? const Color(0xFF182B4E) : const Color(0xFFE0F2FE);
 
-      if (showResult) {
+    return Theme(
+      data: Theme.of(context).copyWith(
+        splashColor: Colors.transparent,
+        highlightColor: Colors.transparent,
+      ),
+      child: PopupMenuButton<int>(
+        tooltip: 'Select unit',
+        position: PopupMenuPosition.under,
+        offset: const Offset(0, 6),
+        elevation: 12,
+        color: cardColor,
+        surfaceTintColor: Colors.transparent,
+        menuPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        constraints: const BoxConstraints(minWidth: 190),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: borderColor, width: 1),
+        ),
+        onOpened: onOpened,
+        onCanceled: onCanceled,
+        onSelected: onSelected,
+        itemBuilder: (context) {
+          return List.generate(units.length, (index) {
+            final _UnitItem item = units[index];
+            final bool isCurrent = index == selectedIndex;
+            final Color itemColor = isCurrent ? accent : primaryText;
 
-        final double? value =
-            double.tryParse(
-              valueController.text.trim(),
+            return PopupMenuItem<int>(
+              value: index,
+              height: 44,
+              padding: EdgeInsets.zero,
+              child: Container(
+                margin: const EdgeInsets.symmetric(vertical: 2),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: isCurrent ? activeBg : Colors.transparent,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 44,
+                      child: Text(
+                        item.symbol,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.bold,
+                          color: itemColor,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: Text(
+                        item.name,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight:
+                              isCurrent ? FontWeight.w600 : FontWeight.w400,
+                          color: itemColor,
+                        ),
+                      ),
+                    ),
+                    if (isCurrent) Icon(Icons.check, size: 16, color: accent),
+                  ],
+                ),
+              ),
             );
-
-        if (value == null) {
-
-          showResult =
-          false;
-
-          resultText =
-          '';
-
-          return;
-        }
-
-        List labels =
-        unitData[selectedCategory]
-        ['labels'];
-
-        List toBase =
-        unitData[selectedCategory]
-        ['toBase'];
-
-        double base =
-            value *
-                toBase[fromIndex];
-
-        double result =
-            base /
-                toBase[toIndex];
-
-        resultText =
-        '${formatValue(value)} ${labels[fromIndex]} = ${formatValue(result)} ${labels[toIndex]}';
-      }
-    });
+          });
+        },
+        child: Container(
+          constraints: const BoxConstraints(minWidth: 54),
+          height: 50,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            color: pillBg,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: isOpen ? accent : borderColor,
+              width: 1,
+            ),
+          ),
+          child: Center(
+            child: Text(
+              units[selectedIndex].symbol,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.bold,
+                color: primaryText,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-
-    final bool isDark =
-        Theme.of(context)
-            .brightness ==
-            Brightness.dark;
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
 
     final Color bgColor =
-    isDark
-        ? const Color(
-        0xFF0D1326)
-        : Colors.white;
-
+        isDark ? const Color(0xFF0B1426) : const Color(0xFFF3F6FB);
     final Color cardColor =
-    isDark
-        ? const Color(
-        0xFF1A2238)
-        : const Color(
-        0xFFF4F4F4);
-
+        isDark ? const Color(0xFF101E38) : Colors.white;
+    final Color borderColor =
+        isDark ? const Color(0xFF1E3156) : const Color(0xFFDCE5F2);
+    final Color inputBg =
+        isDark ? const Color(0xFF162646) : const Color(0xFFF1F5F9);
+    final Color headerBtnBg =
+        isDark ? const Color(0xFF152441) : Colors.white;
     final Color primaryText =
-    isDark
-        ? Colors.white
-        : Colors.black;
+        isDark ? Colors.white : const Color(0xFF0F172A);
+    final Color mutedText =
+        isDark ? const Color(0xFF8EA0BE) : const Color(0xFF64748B);
 
-    final Color secondaryText =
-    isDark
-        ? Colors.grey.shade400
-        : Colors.grey.shade700;
+    final Color cyan =
+        isDark ? const Color(0xFF22D3EE) : const Color(0xFF0284C7);
+    final Color badgeBg =
+        isDark ? const Color(0xFF0C3B47) : const Color(0xFFCCFBF1);
+    final Color badgeText =
+        isDark ? const Color(0xFF2DD4BF) : const Color(0xFF0F766E);
 
-    List labels =
-    unitData[selectedCategory]
-    ['labels'];
+    final Color clearBtnBg =
+        isDark ? const Color(0xFF3A1F2E) : const Color(0xFFFEE2E2);
+    final Color clearBtnBorder =
+        isDark ? const Color(0xFF562C42) : const Color(0xFFFECACA);
+    final Color clearBtnText =
+        isDark ? const Color(0xFFFB7185) : const Color(0xFFDC2626);
+
+    final List<_UnitItem> units = _unitData[selectedCategory]!;
+    final double? inputVal = double.tryParse(valueController.text.trim());
+    final bool hasValidInput = inputVal != null && inputVal.isFinite;
+    final double baseValue =
+        hasValidInput ? inputVal * units[fromIndex].toBase : 0;
+    final String convertedText =
+        hasValidInput ? _formatValue(baseValue / units[toIndex].toBase) : '—';
 
     return Scaffold(
-
       key: scaffoldKey,
-
-      resizeToAvoidBottomInset:
-      true,
-
-      backgroundColor:
-      bgColor,
-
+      resizeToAvoidBottomInset: true,
+      backgroundColor: bgColor,
       drawer: const AppDrawer(
-        currentRoute:
-        AppDrawer.unitRoute,
+        currentRoute: AppDrawer.unitRoute,
       ),
-
-      appBar: AppBar(
-
-        elevation: 0,
-
-        backgroundColor:
-        bgColor,
-
-        automaticallyImplyLeading:
-        false,
-
-        title: Row(
-
-          mainAxisAlignment:
-          MainAxisAlignment
-              .spaceBetween,
-
-          children: [
-
-            GestureDetector(
-
-              onTap: () {
-
-                FocusManager.instance.primaryFocus
-                    ?.unfocus();
-
-                Future.delayed(
-
-                  const Duration(
-                    milliseconds: 100,
-                  ),
-
-                      () {
-
-                    if (mounted) {
-                      scaffoldKey.currentState
-                          ?.openDrawer();
-                    }
-                  },
-                );
-              },
-
-              child: Icon(
-
-                Icons.menu,
-
-                color: primaryText,
-              ),
-            ),
-
-            Expanded(
-              child: Text(
-
-                "Unit Converter",
-
-                textAlign: TextAlign.center,
-
-                overflow: TextOverflow.ellipsis,
-
-                style: TextStyle(
-
-                  color:
-                  primaryText,
-
-                  fontWeight:
-                  FontWeight.bold,
-                ),
-              ),
-            ),
-
-            IconButton(
-
-              onPressed: () {
-
-                widget
-                    .toggleTheme();
-
-                Future.delayed(
-
-                  const Duration(
-                    milliseconds: 50,
-                  ),
-
-                      () {
-
-                    if (mounted) {
-
-                      setState(() {});
-                    }
-                  },
-                );
-              },
-
-              icon: Icon(
-
-                isDark
-                    ? Icons.light_mode
-                    : Icons.dark_mode,
-
-                color:
-                primaryText,
-              ),
-            ),
-          ],
-        ),
-      ),
-
       body: SafeArea(
-
-        child:
-        SingleChildScrollView(
-
-          padding:
-          const EdgeInsets.all(
-            20,
-          ),
-
+        child: SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
           child: Column(
-
-            crossAxisAlignment:
-            CrossAxisAlignment
-                .start,
-
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-
-              // CATEGORY
-
-              Text(
-
-                "Category",
-
-                style: TextStyle(
-
-                  fontSize: 15,
-
-                  fontWeight:
-                  FontWeight.w500,
-
-                  color:
-                  secondaryText,
-                ),
-              ),
-
-              const SizedBox(height: 8),
-
-              Container(
-
-                padding:
-                const EdgeInsets.symmetric(
-                  horizontal: 18,
-                ),
-
-                decoration:
-                BoxDecoration(
-
-                  color:
-                  cardColor,
-
-                  borderRadius:
-                  BorderRadius.circular(
-                    18,
-                  ),
-                ),
-
-                child:
-                DropdownButtonHideUnderline(
-
-                  child:
-                  DropdownButton<String>(
-
-                    value:
-                    selectedCategory,
-
-                    dropdownColor:
-                    cardColor,
-
-                    isExpanded:
-                    true,
-
-                    style:
-                    TextStyle(
-                      color:
-                      primaryText,
-                    ),
-
-                    items: [
-
-                      'length',
-                      'weight',
-                      'speed',
-                      'area',
-                      'volume',
-                      'time',
-                    ].map((category) {
-
-                      return DropdownMenuItem(
-
-                        value:
-                        category,
-
-                        child: Text(
-                          category
-                              .toUpperCase(),
-                        ),
+              // HEADER
+              Row(
+                children: [
+                  _buildCircleIconButton(
+                    icon: Icons.menu,
+                    bgColor: headerBtnBg,
+                    borderColor: borderColor,
+                    iconColor: primaryText,
+                    tooltip: 'Menu',
+                    onTap: () {
+                      FocusManager.instance.primaryFocus?.unfocus();
+                      Future.delayed(
+                        const Duration(milliseconds: 100),
+                        () {
+                          if (mounted) {
+                            scaffoldKey.currentState?.openDrawer();
+                          }
+                        },
                       );
-                    }).toList(),
-
-                    onChanged:
-                        (value) {
-
-                      setState(() {
-
-                        selectedCategory =
-                        value!;
-
-                        fromIndex = 0;
-
-                        toIndex = 1;
-                      });
                     },
                   ),
-                ),
-              ),
-
-              const SizedBox(height: 20),
-
-              // FROM & TO
-
-              Row(
-
-                children: [
-
-                  Expanded(
-
-                    child:
-                    Column(
-
-                      crossAxisAlignment:
-                      CrossAxisAlignment
-                          .start,
-
-                      children: [
-
-                        Text(
-
-                          "From",
-
-                          style:
-                          TextStyle(
-
-                            fontSize:
-                            15,
-
-                            fontWeight:
-                            FontWeight
-                                .w500,
-
-                            color:
-                            secondaryText,
-                          ),
-                        ),
-
-                        const SizedBox(
-                            height: 8),
-
-                        Container(
-
-                          padding:
-                          const EdgeInsets.symmetric(
-                            horizontal:
-                            18,
-                          ),
-
-                          decoration:
-                          BoxDecoration(
-
-                            color:
-                            cardColor,
-
-                            borderRadius:
-                            BorderRadius.circular(
-                              18,
-                            ),
-                          ),
-
-                          child:
-                          DropdownButtonHideUnderline(
-
-                            child:
-                            DropdownButton<int>(
-
-                              value:
-                              fromIndex,
-
-                              dropdownColor:
-                              cardColor,
-
-                              isExpanded:
-                              true,
-
-                              style:
-                              TextStyle(
-                                color:
-                                primaryText,
-                              ),
-
-                              items:
-                              List.generate(
-                                labels.length,
-                                    (index) {
-
-                                  return DropdownMenuItem(
-
-                                    value:
-                                    index,
-
-                                    child:
-                                    Text(
-                                      labels[index],
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  );
-                                },
-                              ),
-
-                              onChanged:
-                                  (value) {
-
-                                setState(() {
-
-                                  fromIndex =
-                                  value!;
-                                });
-                              },
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
                   const SizedBox(width: 12),
-
-                  Padding(
-
-                    padding:
-                    const EdgeInsets.only(
-                      top: 29,
-                    ),
-
-                    child:
-                    GestureDetector(
-
-                      onTap:
-                      swapUnits,
-
-                      child:
-                      Container(
-
-                        width: 46,
-
-                        height: 46,
-
-                        alignment:
-                        Alignment.center,
-
-                        decoration:
-                        BoxDecoration(
-
-                          color:
-                          Colors.orange,
-
-                          borderRadius:
-                          BorderRadius.circular(
-                            16,
-                          ),
-                        ),
-
-                        child:
-                        const Icon(
-
-                          Icons.swap_horiz,
-
-                          color:
-                          Colors.white,
-                        ),
+                  Expanded(
+                    child: Text(
+                      'Unit Converter',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: primaryText,
                       ),
                     ),
                   ),
-
-                  const SizedBox(width: 12),
-
-                  Expanded(
-
-                    child:
-                    Column(
-
-                      crossAxisAlignment:
-                      CrossAxisAlignment
-                          .start,
-
-                      children: [
-
-                        Text(
-
-                          "To",
-
-                          style:
-                          TextStyle(
-
-                            fontSize:
-                            15,
-
-                            fontWeight:
-                            FontWeight
-                                .w500,
-
-                            color:
-                            secondaryText,
-                          ),
-                        ),
-
-                        const SizedBox(
-                            height: 8),
-
-                        Container(
-
-                          padding:
-                          const EdgeInsets.symmetric(
-                            horizontal:
-                            18,
-                          ),
-
-                          decoration:
-                          BoxDecoration(
-
-                            color:
-                            cardColor,
-
-                            borderRadius:
-                            BorderRadius.circular(
-                              18,
-                            ),
-                          ),
-
-                          child:
-                          DropdownButtonHideUnderline(
-
-                            child:
-                            DropdownButton<int>(
-
-                              value:
-                              toIndex,
-
-                              dropdownColor:
-                              cardColor,
-
-                              isExpanded:
-                              true,
-
-                              style:
-                              TextStyle(
-                                color:
-                                primaryText,
-                              ),
-
-                              items:
-                              List.generate(
-                                labels.length,
-                                    (index) {
-
-                                  return DropdownMenuItem(
-
-                                    value:
-                                    index,
-
-                                    child:
-                                    Text(
-                                      labels[index],
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  );
-                                },
-                              ),
-
-                              onChanged:
-                                  (value) {
-
-                                setState(() {
-
-                                  toIndex =
-                                  value!;
-                                });
-                              },
-                            ),
-                          ),
-                        ),
-                      ],
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
                     ),
+                    decoration: ShapeDecoration(
+                      color: badgeBg,
+                      shape: const StadiumBorder(),
+                    ),
+                    child: Text(
+                      selectedCategory.label,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: badgeText,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  _buildCircleIconButton(
+                    icon: isDark
+                        ? Icons.wb_sunny_outlined
+                        : Icons.dark_mode_outlined,
+                    bgColor: headerBtnBg,
+                    borderColor: borderColor,
+                    iconColor: primaryText,
+                    tooltip: 'Toggle theme',
+                    onTap: widget.toggleTheme,
                   ),
                 ],
               ),
 
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
 
-              // VALUE
-
-              Text(
-
-                "Value",
-
-                style: TextStyle(
-
-                  fontSize: 15,
-
-                  fontWeight:
-                  FontWeight.w500,
-
-                  color:
-                  secondaryText,
-                ),
+              // CATEGORY PILL GRID (2 rows x 3 cols)
+              Row(
+                children: [
+                  _buildCategoryPill(
+                    category: _UnitCategory.length,
+                    isDark: isDark,
+                    cardColor: cardColor,
+                    borderColor: borderColor,
+                    primaryText: primaryText,
+                    mutedText: mutedText,
+                    cyan: cyan,
+                  ),
+                  const SizedBox(width: 8),
+                  _buildCategoryPill(
+                    category: _UnitCategory.weight,
+                    isDark: isDark,
+                    cardColor: cardColor,
+                    borderColor: borderColor,
+                    primaryText: primaryText,
+                    mutedText: mutedText,
+                    cyan: cyan,
+                  ),
+                  const SizedBox(width: 8),
+                  _buildCategoryPill(
+                    category: _UnitCategory.area,
+                    isDark: isDark,
+                    cardColor: cardColor,
+                    borderColor: borderColor,
+                    primaryText: primaryText,
+                    mutedText: mutedText,
+                    cyan: cyan,
+                  ),
+                ],
               ),
-
               const SizedBox(height: 8),
-
-              Container(
-
-                decoration:
-                BoxDecoration(
-
-                  color:
-                  cardColor,
-
-                  borderRadius:
-                  BorderRadius.circular(
-                    18,
-                  ),
-                ),
-
-                child: TextField(
-
-                  controller:
-                  valueController,
-
-                  keyboardType:
-                  const TextInputType
-                      .numberWithOptions(
-                    decimal: true,
-                  ),
-
-                  style: TextStyle(
-
-                    color:
-                    primaryText,
-
-                    fontSize: 18,
-                  ),
-
-                  decoration:
-                  InputDecoration(
-
-                    hintText:
-                    "Enter value",
-
-                    hintStyle:
-                    TextStyle(
-
-                      color:
-                      secondaryText,
-                    ),
-
-                    border:
-                    InputBorder.none,
-
-                    contentPadding:
-                    const EdgeInsets.symmetric(
-                      horizontal:
-                      18,
-                      vertical: 18,
-                    ),
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 28),
-
               Row(
-
                 children: [
-
-                  Expanded(
-
-                    child:
-                    GestureDetector(
-
-                      onTap:
-                      convertUnit,
-
-                      child:
-                      Container(
-
-                        height: 58,
-
-                        alignment:
-                        Alignment.center,
-
-                        decoration:
-                        BoxDecoration(
-
-                          color:
-                          Colors.orange,
-
-                          borderRadius:
-                          BorderRadius.circular(
-                            18,
-                          ),
-                        ),
-
-                        child:
-                        const Text(
-
-                          "Convert",
-
-                          style:
-                          TextStyle(
-
-                            fontSize:
-                            18,
-
-                            fontWeight:
-                            FontWeight.bold,
-
-                            color:
-                            Colors.white,
-                          ),
-                        ),
-                      ),
-                    ),
+                  _buildCategoryPill(
+                    category: _UnitCategory.volume,
+                    isDark: isDark,
+                    cardColor: cardColor,
+                    borderColor: borderColor,
+                    primaryText: primaryText,
+                    mutedText: mutedText,
+                    cyan: cyan,
                   ),
-
-                  const SizedBox(width: 12),
-
-                  GestureDetector(
-
-                    onTap: clearAll,
-
-                    child: Container(
-
-                      height: 58,
-
-                      padding:
-                      const EdgeInsets.symmetric(
-                        horizontal: 22,
-                      ),
-
-                      alignment:
-                      Alignment.center,
-
-                      decoration:
-                      BoxDecoration(
-
-                        color:
-                        Colors.red,
-
-                        borderRadius:
-                        BorderRadius.circular(
-                          18,
-                        ),
-                      ),
-
-                      child:
-                      const Text(
-
-                        "AC",
-
-                        style:
-                        TextStyle(
-
-                          fontSize:
-                          18,
-
-                          fontWeight:
-                          FontWeight.bold,
-
-                          color:
-                          Colors.white,
-                        ),
-                      ),
-                    ),
+                  const SizedBox(width: 8),
+                  _buildCategoryPill(
+                    category: _UnitCategory.speed,
+                    isDark: isDark,
+                    cardColor: cardColor,
+                    borderColor: borderColor,
+                    primaryText: primaryText,
+                    mutedText: mutedText,
+                    cyan: cyan,
+                  ),
+                  const SizedBox(width: 8),
+                  _buildCategoryPill(
+                    category: _UnitCategory.time,
+                    isDark: isDark,
+                    cardColor: cardColor,
+                    borderColor: borderColor,
+                    primaryText: primaryText,
+                    mutedText: mutedText,
+                    cyan: cyan,
                   ),
                 ],
               ),
 
-              const SizedBox(height: 30),
+              const SizedBox(height: 14),
 
-              if (showResult)
-
-                Container(
-
-                  width:
-                  double.infinity,
-
-                  padding:
-                  const EdgeInsets.all(
-                    20,
-                  ),
-
-                  decoration:
-                  BoxDecoration(
-
-                    color:
-                    cardColor,
-
-                    borderRadius:
-                    BorderRadius.circular(
-                      22,
+              // CONVERTER CARD
+              _buildCard(
+                color: cardColor,
+                borderColor: borderColor,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'From',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: mutedText,
+                      ),
                     ),
-                  ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: inputBg,
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: TextField(
+                              controller: valueController,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                decimal: true,
+                              ),
+                              style: TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                                color: primaryText,
+                              ),
+                              decoration: InputDecoration(
+                                hintText: 'e.g. 10',
+                                hintStyle: TextStyle(
+                                  color: mutedText,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                                border: InputBorder.none,
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 14,
+                                ),
+                              ),
+                              onChanged: (_) => setState(() {}),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        _buildUnitSelector(
+                          units: units,
+                          selectedIndex: fromIndex,
+                          isOpen: isFromMenuOpen,
+                          onOpened: () =>
+                              setState(() => isFromMenuOpen = true),
+                          onCanceled: () =>
+                              setState(() => isFromMenuOpen = false),
+                          onSelected: (idx) {
+                            FocusManager.instance.primaryFocus?.unfocus();
+                            setState(() {
+                              isFromMenuOpen = false;
+                              fromIndex = idx;
+                            });
+                          },
+                          isDark: isDark,
+                          cardColor: cardColor,
+                          borderColor: borderColor,
+                          pillBg: inputBg,
+                          primaryText: primaryText,
+                          accent: cyan,
+                        ),
+                      ],
+                    ),
 
-                  child: Column(
+                    const SizedBox(height: 14),
 
-                    crossAxisAlignment:
-                    CrossAxisAlignment
-                        .start,
-
-                    children: [
-
-                      Text(
-
-                        "Result",
-
-                        style: TextStyle(
-
-                          fontSize: 15,
-
-                          color:
-                          secondaryText,
+                    // SWAP BUTTON
+                    Center(
+                      child: Material(
+                        color: isDark
+                            ? const Color(0xFF132C4A)
+                            : const Color(0xFFE0F2FE),
+                        shape: CircleBorder(
+                          side: BorderSide(
+                            color: isDark
+                                ? const Color(0xFF1F4E6E)
+                                : const Color(0xFF7DD3FC),
+                            width: 1,
+                          ),
+                        ),
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: _swapUnits,
+                          child: SizedBox(
+                            width: 42,
+                            height: 42,
+                            child: Icon(
+                              Icons.swap_vert_rounded,
+                              color: cyan,
+                              size: 22,
+                            ),
+                          ),
                         ),
                       ),
+                    ),
 
-                      const SizedBox(
-                          height: 10),
+                    const SizedBox(height: 8),
 
-                      Text(
+                    Text(
+                      'To',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: mutedText,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(16, 6, 6, 6),
+                      decoration: BoxDecoration(
+                        color: inputBg,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                convertedText,
+                                maxLines: 1,
+                                style: TextStyle(
+                                  fontSize: 26,
+                                  fontWeight: FontWeight.bold,
+                                  color: cyan,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          _buildUnitSelector(
+                            units: units,
+                            selectedIndex: toIndex,
+                            isOpen: isToMenuOpen,
+                            onOpened: () =>
+                                setState(() => isToMenuOpen = true),
+                            onCanceled: () =>
+                                setState(() => isToMenuOpen = false),
+                            onSelected: (idx) {
+                              FocusManager.instance.primaryFocus?.unfocus();
+                              setState(() {
+                                isToMenuOpen = false;
+                                toIndex = idx;
+                              });
+                            },
+                            isDark: isDark,
+                            cardColor: cardColor,
+                            borderColor: borderColor,
+                            pillBg: isDark
+                                ? const Color(0xFF0E1B33)
+                                : Colors.white,
+                            primaryText: primaryText,
+                            accent: cyan,
+                          ),
+                        ],
+                      ),
+                    ),
 
-                        resultText,
+                    const SizedBox(height: 14),
 
-                        style: TextStyle(
-
-                          fontSize: 22,
-
-                          fontWeight:
-                          FontWeight.bold,
-
-                          color:
-                          primaryText,
+                    SizedBox(
+                      height: 46,
+                      child: ElevatedButton(
+                        onPressed: _clearAll,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: clearBtnBg,
+                          foregroundColor: clearBtnText,
+                          elevation: 3,
+                          shadowColor: Colors.black.withValues(alpha: 0.35),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            side: BorderSide(
+                              color: clearBtnBorder,
+                              width: 1.5,
+                            ),
+                          ),
+                        ),
+                        child: const Text(
+                          'AC',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 0.5,
+                          ),
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
+              ),
+
+              const SizedBox(height: 14),
+
+              // QUICK EQUIVALENTS CARD
+              _buildCard(
+                color: cardColor,
+                borderColor: borderColor,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Quick Equivalents',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: primaryText,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    for (int i = 0; i < units.length; i++) ...[
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        child: Row(
+                          children: [
+                            SizedBox(
+                              width: 56,
+                              child: Text(
+                                units[i].symbol,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w500,
+                                  color: mutedText,
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerRight,
+                                child: Text(
+                                  hasValidInput
+                                      ? _formatValue(
+                                          baseValue / units[i].toBase,
+                                        )
+                                      : '—',
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.bold,
+                                    color: primaryText,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (i < units.length - 1)
+                        Divider(
+                          height: 1,
+                          thickness: 1,
+                          color: borderColor.withValues(alpha: 0.65),
+                        ),
+                    ],
+                  ],
+                ),
+              ),
             ],
           ),
         ),
