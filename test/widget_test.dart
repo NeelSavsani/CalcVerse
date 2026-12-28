@@ -350,6 +350,56 @@ void main() {
     expect(find.text('₹10,258'), findsOneWidget);
   });
 
+  testWidgets('gst screen calculates Add/Remove GST without state tabs',
+      (tester) async {
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+
+    await openScreen(tester, 'GST');
+
+    // Intra-State / Inter-State tabs must NOT be present
+    expect(find.text('Intra-State'), findsNothing);
+    expect(find.text('Inter-State'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), '10000');
+    await tester.pump();
+
+    expect(find.text('₹10,000.00'), findsOneWidget);
+    expect(find.text('₹1,800.00'), findsNWidgets(2)); // Total GST + IGST
+    expect(find.text('₹900.00'), findsNWidgets(2)); // CGST + SGST
+    expect(find.text('₹11,800.00'), findsOneWidget);
+
+    await tester.tap(find.text('Remove GST (−)'));
+    await tester.pump();
+    expect(find.text('₹8,474.58'), findsOneWidget);
+    expect(find.text('₹1,525.42'), findsNWidgets(2));
+  });
+
+  testWidgets('data converter converts 4 GB to all units without IEC badge',
+      (tester) async {
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+
+    await openScreen(tester, 'Data');
+
+    expect(find.text('1024 (IEC)'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), '4');
+    await tester.pump();
+
+    expect(find.text('34,359,738,368'), findsOneWidget);
+    expect(find.text('4,294,967,296'), findsOneWidget);
+    expect(find.text('4,194,304'), findsOneWidget);
+    expect(find.text('4,096'), findsNWidgets(2)); // To field + MB row
+    expect(find.text('0.003906'), findsOneWidget);
+    expect(find.text('0.000003815'), findsOneWidget);
+
+    // Swap GB <-> MB
+    await tester.tap(find.byIcon(Icons.swap_vert_rounded));
+    await tester.pump();
+    expect(find.text('0.003906'), findsNWidgets(2)); // To field + GB row
+  });
+
   testWidgets('bmi screen calculates and renders gauge in dark mode',
       (tester) async {
     await tester.pumpWidget(const MyApp());
