@@ -135,11 +135,15 @@ void main() {
     );
 
     // Deg <-> Rad tab: 180 -> 3.1416
-    await tester.tap(find.text('Deg ↔ Rad'));
+    await tester.tap(find.byIcon(Icons.swap_horiz_rounded));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).at(0), '180');
     await tester.pump();
     expect(find.text('3.1416'), findsOneWidget);
+
+    await tester.tap(find.text('AC'));
+    await tester.pump();
+    expect(find.text('3.1416'), findsNothing);
   });
 
   testWidgets('temperature converter handles negative values and empty input',

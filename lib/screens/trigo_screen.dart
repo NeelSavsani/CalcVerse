@@ -230,12 +230,19 @@ class _TrigoScreenState extends State<TrigoScreen> {
     required int index,
     required bool isDark,
     required Color mutedText,
+    bool isDegRadSwap = false,
   }) {
     final bool isActive = selectedTab == index;
     final Color activeBg =
         isDark ? const Color(0xFF172B4E) : const Color(0xFFE0F2FE);
     final Color activeText =
         isDark ? const Color(0xFF22D3EE) : const Color(0xFF0284C7);
+    final Color contentColor = isActive ? activeText : mutedText;
+    final TextStyle textStyle = TextStyle(
+      fontSize: 13,
+      fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
+      color: contentColor,
+    );
 
     return Expanded(
       child: Material(
@@ -249,17 +256,33 @@ class _TrigoScreenState extends State<TrigoScreen> {
           },
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 10),
-            child: Text(
-              label,
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
-                color: isActive ? activeText : mutedText,
-              ),
-            ),
+            child: isDegRadSwap
+                ? FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text('Deg', style: textStyle),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 3),
+                          child: Icon(
+                            Icons.swap_horiz_rounded,
+                            size: 16,
+                            color: contentColor,
+                          ),
+                        ),
+                        Text('Rad', style: textStyle),
+                      ],
+                    ),
+                  )
+                : Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textStyle,
+                  ),
           ),
         ),
       ),
@@ -892,6 +915,7 @@ class _TrigoScreenState extends State<TrigoScreen> {
   }
 
   Widget _buildConverterTab({
+    required bool isDark,
     required Color cardColor,
     required Color borderColor,
     required Color inputBg,
@@ -899,6 +923,13 @@ class _TrigoScreenState extends State<TrigoScreen> {
     required Color mutedText,
     required Color cyan,
   }) {
+    final Color clearBtnBg =
+        isDark ? const Color(0xFF3A1F2E) : const Color(0xFFFEE2E2);
+    final Color clearBtnBorder =
+        isDark ? const Color(0xFF562C42) : const Color(0xFFFECACA);
+    final Color clearBtnText =
+        isDark ? const Color(0xFFFB7185) : const Color(0xFFDC2626);
+
     return _buildCard(
       color: cardColor,
       borderColor: borderColor,
@@ -939,6 +970,38 @@ class _TrigoScreenState extends State<TrigoScreen> {
             textColor: cyan,
             hintColor: mutedText,
             onChanged: _onRadChanged,
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            height: 46,
+            child: ElevatedButton.icon(
+              onPressed: () {
+                FocusManager.instance.primaryFocus?.unfocus();
+                setState(() {
+                  degController.clear();
+                  radController.clear();
+                });
+              },
+              label: const Text(
+                'AC',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 0.5,
+                ),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: clearBtnBg,
+                foregroundColor: clearBtnText,
+                elevation: 3,
+                shadowColor: Colors.black.withValues(alpha: 0.35),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: BorderSide(color: clearBtnBorder, width: 1.5),
+                ),
+              ),
+            ),
           ),
         ],
       ),
@@ -1056,10 +1119,11 @@ class _TrigoScreenState extends State<TrigoScreen> {
                       mutedText: mutedText,
                     ),
                     _buildSegmentTab(
-                      label: 'Deg ↔ Rad',
+                      label: 'Deg Rad',
                       index: 2,
                       isDark: isDark,
                       mutedText: mutedText,
+                      isDegRadSwap: true,
                     ),
                   ],
                 ),
@@ -1094,6 +1158,7 @@ class _TrigoScreenState extends State<TrigoScreen> {
                 )
               else
                 _buildConverterTab(
+                  isDark: isDark,
                   cardColor: cardColor,
                   borderColor: borderColor,
                   inputBg: inputBg,
