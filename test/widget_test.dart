@@ -165,11 +165,35 @@ void main() {
     expect(find.byType(GridView), findsNothing);
   });
 
-  testWidgets('geometry rejects invalid triangle dimensions', (tester) async {
+  testWidgets('geometry dropdown switches shapes and validates triangle',
+      (tester) async {
     await tester.pumpWidget(const MyApp());
     await tester.pumpAndSettle();
 
     await openScreen(tester, 'Geometry');
+
+    // Default Circle: r=5 -> Area 78.54, Perimeter 31.42, Diameter 10.00
+    await tester.enterText(find.byType(TextField), '5');
+    await tester.pump();
+    expect(find.text('78.54'), findsOneWidget);
+    expect(find.text('31.42'), findsOneWidget);
+    expect(find.text('10.00'), findsOneWidget);
+
+    // Open dropdown and verify all 7 shapes exist
+    await tester.tap(find.text('Circle'));
+    await tester.pumpAndSettle();
+    for (final shape in [
+      'Rectangle',
+      'Triangle',
+      'Cube',
+      'Cylinder',
+      'Sphere',
+      'Cone',
+    ]) {
+      expect(find.text(shape), findsOneWidget);
+    }
+
+    // Select Triangle and test invalid sides
     await tester.tap(find.text('Triangle'));
     await tester.pumpAndSettle();
 
@@ -177,10 +201,13 @@ void main() {
     await tester.enterText(fields.at(0), '1');
     await tester.enterText(fields.at(1), '2');
     await tester.enterText(fields.at(2), '10');
-    await tester.tap(find.text('Calculate'));
-    await tester.pumpAndSettle();
+    await tester.pump();
 
     expect(find.text('—'), findsNWidgets(2));
+    expect(
+      find.text('Invalid triangle: sum of any 2 sides must exceed the 3rd.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('homescreen displays new UI, live preview, and comma formatting',
@@ -287,6 +314,40 @@ void main() {
 
     expect(find.text('(2+3)×4'), findsOneWidget);
     expect(find.text('20'), findsOneWidget);
+  });
+
+  testWidgets('emi screen calculates live with Year/Months dropdown and table',
+      (tester) async {
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+
+    await openScreen(tester, 'EMI');
+
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), '500000');
+    await tester.enterText(fields.at(1), '8.5');
+    await tester.enterText(fields.at(2), '5');
+    await tester.pump();
+
+    expect(find.text('₹10,258'), findsOneWidget);
+    expect(find.text('₹5,00,000'), findsOneWidget);
+    expect(find.text('₹1,15,496'), findsOneWidget);
+    expect(find.text('₹6,15,496'), findsOneWidget);
+    expect(find.text('Yearly Amortization'), findsOneWidget);
+    expect(find.text('Yr 1'), findsOneWidget);
+    expect(find.text('Yr 5'), findsOneWidget);
+    expect(find.text('₹0'), findsOneWidget);
+
+    // Dropdown shows Year and Months
+    await tester.tap(find.text('Year').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Months'), findsOneWidget);
+
+    await tester.tap(find.text('Months'));
+    await tester.pumpAndSettle();
+    await tester.enterText(fields.at(2), '60');
+    await tester.pump();
+    expect(find.text('₹10,258'), findsOneWidget);
   });
 
   testWidgets('bmi screen calculates and renders gauge in dark mode',
