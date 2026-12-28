@@ -45,7 +45,7 @@ void main() {
       'EMI': 'EMI Calculator',
       'GST': 'GST Calculator',
       'Data': 'Data Converter',
-      'Temperature': 'Temperature Converter',
+      'Temperature': 'Temperature',
       'Unit': 'Unit Converter',
       'Age': 'Age Calculator',
       'BMI': 'BMI Calculator',
@@ -146,23 +146,33 @@ void main() {
     expect(find.text('3.1416'), findsNothing);
   });
 
-  testWidgets('temperature converter handles negative values and empty input',
+  testWidgets('temperature converter updates bidirectionally with formulas',
       (tester) async {
     await tester.pumpWidget(const MyApp());
     await tester.pumpAndSettle();
 
     await openScreen(tester, 'Temperature');
 
-    await tester.enterText(find.byType(TextField), '-40');
-    await tester.tap(find.text('Convert All'));
-    await tester.pumpAndSettle();
-    // TextField + Celsius card + Fahrenheit card
-    expect(find.text('-40'), findsNWidgets(3));
+    expect(find.text('Formulas'), findsOneWidget);
+    expect(find.text('°F = (°C × 9/5) + 32'), findsOneWidget);
+    expect(find.text('K = °C + 273.15'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField), '');
-    await tester.tap(find.text('Convert All'));
-    await tester.pumpAndSettle();
-    expect(find.byType(GridView), findsNothing);
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), '25');
+    await tester.pump();
+    expect(tester.widget<TextField>(fields.at(1)).controller?.text, '77');
+    expect(tester.widget<TextField>(fields.at(2)).controller?.text, '298.15');
+
+    await tester.enterText(fields.at(0), '-40');
+    await tester.pump();
+    expect(tester.widget<TextField>(fields.at(1)).controller?.text, '-40');
+    expect(tester.widget<TextField>(fields.at(2)).controller?.text, '233.15');
+
+    await tester.tap(find.text('AC'));
+    await tester.pump();
+    expect(tester.widget<TextField>(fields.at(0)).controller?.text, '');
+    expect(tester.widget<TextField>(fields.at(1)).controller?.text, '');
+    expect(tester.widget<TextField>(fields.at(2)).controller?.text, '');
   });
 
   testWidgets('geometry dropdown switches shapes and validates triangle',
