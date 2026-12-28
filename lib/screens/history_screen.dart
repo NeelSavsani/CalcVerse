@@ -335,8 +335,8 @@ class _HistoryScreenState
 
                     color:
                     Colors.black
-                        .withOpacity(
-                      0.06,
+                        .withValues(
+                      alpha: 0.06,
                     ),
 
                     blurRadius: 8,

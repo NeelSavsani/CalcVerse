@@ -1,30 +1,271 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
+import 'package:calculator_app/main.dart';
+import 'package:calculator_app/utils/calculator_logic.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:calculator_app/main.dart';
-
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
+  test('calculate handles valid expressions, scientific functions, and errors',
+      () {
+    expect(calculate('2+3×4'), '14.0');
+    expect(calculate('10÷2'), '5.0');
+    expect(calculate('1÷0'), 'Error');
+    expect(calculate('0÷0'), 'Error');
+    expect(calculate('2++'), 'Error');
+    expect(calculate('sin(30)'), '0.5');
+    expect(calculate('sin(30)', isDegrees: false), '-0.988031624093');
+    expect(calculate('cos(60)'), '0.5');
+    expect(calculate('tan(90)'), 'Error');
+    expect(calculate('log(100)'), '2.0');
+    expect(calculate('√(16)'), '4.0');
+    expect(calculate('5!'), '120.0');
+    expect(calculate('10mod3'), '1.0');
+    expect(calculate('abs(-7)'), '7.0');
+  });
+
+  Future<void> openScreen(WidgetTester tester, String drawerTitle) async {
+    final ScaffoldState scaffoldState =
+        tester.state<ScaffoldState>(find.byType(Scaffold).first);
+    scaffoldState.openDrawer();
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text(drawerTitle));
+    await tester.tap(find.text(drawerTitle));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('all drawer screens render without errors', (tester) async {
     await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    expect(find.text('AC'), findsOneWidget);
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
+    final screens = <String, String>{
+      'Trigonometry': 'Trigonometry',
+      'Geometry': 'Geometry',
+      'EMI': 'EMI Calculator',
+      'GST': 'GST Calculator',
+      'Data': 'Data Converter',
+      'Temperature': 'Temperature Converter',
+      'Unit': 'Unit Converter',
+      'Age': 'Age Calculator',
+      'BMI': 'BMI Calculator',
+      'Basic': 'AC',
+    };
+
+    for (final entry in screens.entries) {
+      await openScreen(tester, entry.key);
+      expect(find.text(entry.value), findsWidgets);
+    }
+  });
+
+  testWidgets('trigonometry screen supports Functions, Triangle, and Deg/Rad',
+      (tester) async {
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+
+    await openScreen(tester, 'Trigonometry');
+
+    // Formula/figure card must NOT be present
+    expect(find.text('Formula'), findsNothing);
+
+    // Functions tab: 30 deg matches mockup values
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), '30');
+    await tester.pump();
+    expect(find.text('0.5000'), findsOneWidget);
+    expect(find.text('0.8660'), findsOneWidget);
+    expect(find.text('0.5774'), findsOneWidget);
+    expect(find.text('0.5479'), findsOneWidget);
+    expect(find.text('1.1402'), findsOneWidget);
+    expect(find.text('0.4805'), findsOneWidget);
+    expect(find.text('Domain'), findsNWidgets(2));
+    expect(find.text('88.09°'), findsOneWidget);
+
+    // tan(90 deg) is Undefined
+    await tester.enterText(fields.at(0), '90');
+    await tester.pump();
+    expect(find.text('Undefined'), findsOneWidget);
+
+    // AC button clears input
+    await tester.tap(find.text('AC'));
+    await tester.pump();
+    expect(find.text('Domain'), findsNothing);
+
+    // Triangle tab: 3-4-5 right triangle
+    await tester.tap(find.text('Triangle'));
+    await tester.pumpAndSettle();
+    final triFields = find.byType(TextField);
+    await tester.enterText(triFields.at(0), '3');
+    await tester.enterText(triFields.at(1), '4');
+    await tester.pump();
+    expect(find.text('5.00'), findsOneWidget);
+    expect(find.text('36.87°'), findsOneWidget);
+
+    // Deg <-> Rad tab: 180 -> 3.1416
+    await tester.tap(find.text('Deg ↔ Rad'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), '180');
+    await tester.pump();
+    expect(find.text('3.1416'), findsOneWidget);
+  });
+
+  testWidgets('temperature converter handles negative values and empty input',
+      (tester) async {
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+
+    await openScreen(tester, 'Temperature');
+
+    await tester.enterText(find.byType(TextField), '-40');
+    await tester.tap(find.text('Convert All'));
+    await tester.pumpAndSettle();
+    // TextField + Celsius card + Fahrenheit card
+    expect(find.text('-40'), findsNWidgets(3));
+
+    await tester.enterText(find.byType(TextField), '');
+    await tester.tap(find.text('Convert All'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GridView), findsNothing);
+  });
+
+  testWidgets('geometry rejects invalid triangle dimensions', (tester) async {
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+
+    await openScreen(tester, 'Geometry');
+    await tester.tap(find.text('Triangle'));
+    await tester.pumpAndSettle();
+
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), '1');
+    await tester.enterText(fields.at(1), '2');
+    await tester.enterText(fields.at(2), '10');
+    await tester.tap(find.text('Calculate'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('—'), findsNWidgets(2));
+  });
+
+  testWidgets('homescreen displays new UI, live preview, and comma formatting',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+
+    expect(find.text('CalcVerse'), findsOneWidget);
+    expect(find.text('Basic'), findsOneWidget);
+    expect(find.text('Standard'), findsNothing);
+    expect(find.text('Live Preview'), findsNothing);
+    expect(find.text('Ready'), findsNothing);
+    expect(find.text('Result'), findsNothing);
+
+    for (final key in ['1', '2', '5', '×', '2', '5']) {
+      await tester.tap(find.text(key).last);
+      await tester.pump();
+    }
+
+    expect(find.text('125×25'), findsOneWidget);
+    expect(find.text('3,125'), findsOneWidget);
+
+    await tester.tap(find.text('='));
+    await tester.pump();
+    expect(find.text('Final'), findsNothing);
+  });
+
+  testWidgets('basic mode dropdown switches to Scientific keypad',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Basic'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Basic'), findsNWidgets(2));
+    expect(find.text('Scientific'), findsOneWidget);
+    expect(find.text('Trigonometry'), findsNothing);
+    expect(find.text('Geometry'), findsNothing);
+    expect(find.byIcon(Icons.check), findsOneWidget);
+
+    await tester.tap(find.text('Scientific'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Scientific'), findsOneWidget);
+    expect(find.text('RAD'), findsOneWidget);
+    expect(find.text('DEG'), findsOneWidget);
+    for (final key in ['sin', 'cos', 'tan', 'log', 'ln', 'mod', 'π', '00']) {
+      expect(find.text(key), findsOneWidget);
+    }
+
+    await tester.tap(find.text('sin').last);
+    await tester.tap(find.text('3').last);
+    await tester.tap(find.text('0').last);
     await tester.pump();
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    // Scientific functions live-evaluate without needing the closing ')'
+    expect(find.text('sin(30'), findsOneWidget);
+    expect(find.text('0.5'), findsOneWidget);
+
+    await tester.tap(find.text('RAD'));
+    await tester.pump();
+    expect(find.text('-0.988031624093'), findsOneWidget);
+
+    // Plain grouping parentheses do NOT auto-close
+    await tester.tap(find.text('AC'));
+    await tester.tap(find.text('('));
+    await tester.tap(find.text('1').last);
+    await tester.tap(find.text('+'));
+    await tester.tap(find.text('1').last);
+    await tester.pump();
+
+    expect(find.text('(1+1'), findsOneWidget);
+    // Only the keypad '2' button should exist — result must NOT evaluate to 2 yet
+    expect(find.text('2'), findsOneWidget);
+
+    await tester.tap(find.text(')'));
+    await tester.tap(find.text('×'));
+    await tester.tap(find.text('2').last);
+    await tester.pump();
+    // Result display '4' + keypad '4' button
+    expect(find.text('4'), findsNWidgets(2));
+  });
+
+  testWidgets('homescreen smart parentheses button opens and closes cleanly',
+      (tester) async {
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+
+    for (final key in ['( )', '2', '+', '3', '( )', '×', '4']) {
+      await tester.tap(find.text(key).last);
+      await tester.pump();
+    }
+
+    expect(find.text('(2+3)×4'), findsOneWidget);
+    expect(find.text('20'), findsOneWidget);
+  });
+
+  testWidgets('bmi screen calculates and renders gauge in dark mode',
+      (tester) async {
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+
+    await openScreen(tester, 'BMI');
+
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), '175');
+    await tester.enterText(fields.at(1), '70');
+    await tester.tap(find.text('Calculate'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('22.9'), findsOneWidget);
+    expect(find.text('Normal'), findsOneWidget);
   });
 }

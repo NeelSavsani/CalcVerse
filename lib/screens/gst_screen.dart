@@ -50,6 +50,13 @@ class _GstScreenState
   String sgstAmt = "";
   String igstAmt = "";
 
+  @override
+  void dispose() {
+    amountController.dispose();
+    customRateController.dispose();
+    super.dispose();
+  }
+
   void clearAll() {
 
     amountController.clear();
@@ -85,6 +92,16 @@ class _GstScreenState
     return "₹ ${value.toStringAsFixed(2)}";
   }
 
+  String formatRate(double value) {
+    final String formatted = value.toStringAsFixed(2);
+    if (formatted.contains('e') || formatted.contains('E')) {
+      return formatted;
+    }
+    return formatted
+        .replaceAll(RegExp(r'0+$'), '')
+        .replaceAll(RegExp(r'\.$'), '');
+  }
+
   void calculateGST() {
 
     FocusScope.of(context).unfocus();
@@ -95,20 +112,18 @@ class _GstScreenState
         ) ??
             0;
 
-    double rate =
+    double? parsedRate =
     selectedRate == "custom"
-
         ? double.tryParse(
-      customRateController.text,
-    ) ??
-        0
-
+      customRateController.text.trim(),
+    )
         : double.parse(
       selectedRate,
     );
 
     if (amount <= 0 ||
-        rate < 0) {
+        parsedRate == null ||
+        parsedRate < 0) {
 
       setState(() {
 
@@ -117,6 +132,8 @@ class _GstScreenState
 
       return;
     }
+
+    final double rate = parsedRate;
 
     double originalAmt;
 
@@ -159,7 +176,7 @@ class _GstScreenState
           originalAmt,
         ),
 
-        "GST Amount ($rate%)":
+        "GST Amount (${formatRate(rate)}%)":
         formatCurrency(
           gstAmt,
         ),
@@ -170,11 +187,11 @@ class _GstScreenState
         ),
       };
 
-      cgstPct = "$half%";
+      cgstPct = "${formatRate(half)}%";
 
-      sgstPct = "$half%";
+      sgstPct = "${formatRate(half)}%";
 
-      igstPct = "$rate%";
+      igstPct = "${formatRate(rate)}%";
 
       cgstAmt =
           formatCurrency(
@@ -414,7 +431,9 @@ class _GstScreenState
                 Future.delayed(
                   const Duration(milliseconds: 100),
                       () {
-                    scaffoldKey.currentState?.openDrawer();
+                    if (mounted) {
+                      scaffoldKey.currentState?.openDrawer();
+                    }
                   },
                 );
               },
@@ -427,16 +446,22 @@ class _GstScreenState
               ),
             ),
 
-            Text(
+            Expanded(
+              child: Text(
 
-              "GST Calculator",
+                "GST Calculator",
 
-              style: TextStyle(
+                textAlign: TextAlign.center,
 
-                color: primaryText,
+                overflow: TextOverflow.ellipsis,
 
-                fontWeight:
-                FontWeight.bold,
+                style: TextStyle(
+
+                  color: primaryText,
+
+                  fontWeight:
+                  FontWeight.bold,
+                ),
               ),
             ),
 
@@ -744,9 +769,17 @@ class _GstScreenState
                         showCustomRate =
                             value ==
                                 "custom";
+
+                        if (showCustomRate &&
+                            customRateController.text.trim().isEmpty) {
+                          showResult = false;
+                        }
                       });
 
-                      calculateGST();
+                      if (selectedRate != "custom" ||
+                          customRateController.text.trim().isNotEmpty) {
+                        calculateGST();
+                      }
                     },
                   ),
                 ),

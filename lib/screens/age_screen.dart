@@ -97,21 +97,45 @@ class _AgeScreenState
       return;
     }
 
-    DateTime target =
-        targetDate ??
-            DateTime.now();
+    final DateTime now = DateTime.now();
+
+    final DateTime dobDate = DateTime(
+      dob!.year,
+      dob!.month,
+      dob!.day,
+    );
+
+    final DateTime rawTarget = targetDate ?? now;
+    final DateTime target = DateTime(
+      rawTarget.year,
+      rawTarget.month,
+      rawTarget.day,
+    );
+
+    if (target.isBefore(dobDate)) {
+      setState(() {
+        showResult = false;
+        results.clear();
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Target date cannot be before Date of Birth.'),
+        ),
+      );
+      return;
+    }
 
     int years =
         target.year -
-            dob!.year;
+            dobDate.year;
 
     int months =
         target.month -
-            dob!.month;
+            dobDate.month;
 
     int days =
         target.day -
-            dob!.day;
+            dobDate.day;
 
     if (days < 0) {
 
@@ -136,7 +160,7 @@ class _AgeScreenState
 
     int totalDays =
         target
-            .difference(dob!)
+            .difference(dobDate)
             .inDays;
 
     int totalWeeks =
@@ -154,9 +178,9 @@ class _AgeScreenState
 
       target.year,
 
-      dob!.month,
+      dobDate.month,
 
-      dob!.day,
+      dobDate.day,
     );
 
     if (nextBirthday
@@ -167,9 +191,9 @@ class _AgeScreenState
 
             target.year + 1,
 
-            dob!.month,
+            dobDate.month,
 
-            dob!.day,
+            dobDate.day,
           );
     }
 
@@ -383,7 +407,9 @@ class _AgeScreenState
                 Future.delayed(
                   const Duration(milliseconds: 100),
                       () {
-                    scaffoldKey.currentState?.openDrawer();
+                    if (mounted) {
+                      scaffoldKey.currentState?.openDrawer();
+                    }
                   },
                 );
               },
@@ -397,17 +423,23 @@ class _AgeScreenState
               ),
             ),
 
-            Text(
+            Expanded(
+              child: Text(
 
-              "Age Calculator",
+                "Age Calculator",
 
-              style: TextStyle(
+                textAlign: TextAlign.center,
 
-                color:
-                primaryText,
+                overflow: TextOverflow.ellipsis,
 
-                fontWeight:
-                FontWeight.bold,
+                style: TextStyle(
+
+                  color:
+                  primaryText,
+
+                  fontWeight:
+                  FontWeight.bold,
+                ),
               ),
             ),
 

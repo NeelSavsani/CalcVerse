@@ -67,6 +67,27 @@ class _GeoScreenState
 
   Map<String, String> results = {};
 
+  @override
+  void dispose() {
+    for (final controller in [
+      circleRadius,
+      rectLength,
+      rectWidth,
+      triA,
+      triB,
+      triC,
+      cubeSide,
+      cylRadius,
+      cylHeight,
+      sphereRadius,
+      coneRadius,
+      coneHeight,
+    ]) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
   double parse(TextEditingController c) {
 
     return double.tryParse(c.text) ?? 0;
@@ -79,8 +100,12 @@ class _GeoScreenState
       return "—";
     }
 
-    return n
-        .toStringAsFixed(4)
+    final String formatted = n.toStringAsFixed(4);
+    if (formatted.contains('e') || formatted.contains('E')) {
+      return formatted;
+    }
+
+    return formatted
         .replaceAll(
       RegExp(r'0+$'),
       '',
@@ -129,8 +154,6 @@ class _GeoScreenState
     // HIDE KEYBOARD
     FocusScope.of(context).unfocus();
 
-    const PI = pi;
-
     setState(() {
 
       results.clear();
@@ -139,13 +162,22 @@ class _GeoScreenState
 
         double r = parse(circleRadius);
 
+        if (r <= 0) {
+          results = {
+            "Area": "—",
+            "Perimeter": "—",
+            "Diameter": "—",
+          };
+          return;
+        }
+
         results = {
 
           "Area":
-          fmt(PI * r * r),
+          fmt(pi * r * r),
 
           "Perimeter":
-          fmt(2 * PI * r),
+          fmt(2 * pi * r),
 
           "Diameter":
           fmt(2 * r),
@@ -160,6 +192,15 @@ class _GeoScreenState
 
         double w =
         parse(rectWidth);
+
+        if (l <= 0 || w <= 0) {
+          results = {
+            "Area": "—",
+            "Perimeter": "—",
+            "Diagonal": "—",
+          };
+          return;
+        }
 
         results = {
 
@@ -184,6 +225,19 @@ class _GeoScreenState
         double b = parse(triB);
 
         double c = parse(triC);
+
+        if (a <= 0 ||
+            b <= 0 ||
+            c <= 0 ||
+            a + b <= c ||
+            a + c <= b ||
+            b + c <= a) {
+          results = {
+            "Area": "—",
+            "Perimeter": "—",
+          };
+          return;
+        }
 
         double s =
             (a + b + c) / 2;
@@ -212,6 +266,14 @@ class _GeoScreenState
         double s =
         parse(cubeSide);
 
+        if (s <= 0) {
+          results = {
+            "Volume": "—",
+            "Surface Area": "—",
+          };
+          return;
+        }
+
         results = {
 
           "Volume":
@@ -231,22 +293,31 @@ class _GeoScreenState
         double h =
         parse(cylHeight);
 
+        if (r <= 0 || h <= 0) {
+          results = {
+            "Volume": "—",
+            "Curved SA": "—",
+            "Total SA": "—",
+          };
+          return;
+        }
+
         results = {
 
           "Volume":
           fmt(
-            PI * r * r * h,
+            pi * r * r * h,
           ),
 
           "Curved SA":
           fmt(
-            2 * PI * r * h,
+            2 * pi * r * h,
           ),
 
           "Total SA":
           fmt(
             2 *
-                PI *
+                pi *
                 r *
                 (r + h),
           ),
@@ -259,18 +330,26 @@ class _GeoScreenState
         double r =
         parse(sphereRadius);
 
+        if (r <= 0) {
+          results = {
+            "Volume": "—",
+            "Surface Area": "—",
+          };
+          return;
+        }
+
         results = {
 
           "Volume":
           fmt(
             (4 / 3) *
-                PI *
+                pi *
                 pow(r, 3),
           ),
 
           "Surface Area":
           fmt(
-            4 * PI * r * r,
+            4 * pi * r * r,
           ),
         };
       }
@@ -284,6 +363,15 @@ class _GeoScreenState
         double h =
         parse(coneHeight);
 
+        if (r <= 0 || h <= 0) {
+          results = {
+            "Volume": "—",
+            "Slant Height": "—",
+            "Total SA": "—",
+          };
+          return;
+        }
+
         double l =
         sqrt(r * r + h * h);
 
@@ -292,7 +380,7 @@ class _GeoScreenState
           "Volume":
           fmt(
             (1 / 3) *
-                PI *
+                pi *
                 r *
                 r *
                 h,
@@ -303,7 +391,7 @@ class _GeoScreenState
 
           "Total SA":
           fmt(
-            PI * r * (r + l),
+            pi * r * (r + l),
           ),
         };
       }
@@ -596,7 +684,9 @@ class _GeoScreenState
                 Future.delayed(
                   const Duration(milliseconds: 100),
                       () {
-                    scaffoldKey.currentState?.openDrawer();
+                    if (mounted) {
+                      scaffoldKey.currentState?.openDrawer();
+                    }
                   },
                 );
               },
@@ -609,16 +699,22 @@ class _GeoScreenState
               ),
             ),
 
-            Text(
+            Expanded(
+              child: Text(
 
-              "Geometry",
+                "Geometry",
 
-              style: TextStyle(
+                textAlign: TextAlign.center,
 
-                color: primaryText,
+                overflow: TextOverflow.ellipsis,
 
-                fontWeight:
-                FontWeight.bold,
+                style: TextStyle(
+
+                  color: primaryText,
+
+                  fontWeight:
+                  FontWeight.bold,
+                ),
               ),
             ),
 
@@ -1007,48 +1103,22 @@ class _GeoScreenState
 
               if (results.isNotEmpty)
 
-                GridView.builder(
-
-                  shrinkWrap: true,
-
-                  physics:
-                  const NeverScrollableScrollPhysics(),
-
-                  itemCount:
-                  results.length,
-
-                  gridDelegate:
-                  const SliverGridDelegateWithFixedCrossAxisCount(
-
-                    crossAxisCount: 1,
-
-                    mainAxisSpacing: 14,
-
-                    childAspectRatio: 2.6,
-                  ),
-
-                  itemBuilder:
-                      (context, index) {
-
-                    String key =
-                    results.keys
-                        .elementAt(
-                      index,
+                Column(
+                  children: results.entries.map((entry) {
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: buildResultCard(
+                          entry.key,
+                          entry.value,
+                          cardColor,
+                          primaryText,
+                          secondaryText,
+                        ),
+                      ),
                     );
-
-                    return buildResultCard(
-
-                      key,
-
-                      results[key]!,
-
-                      cardColor,
-
-                      primaryText,
-
-                      secondaryText,
-                    );
-                  },
+                  }).toList(),
                 ),
             ],
           ),

@@ -32,31 +32,37 @@ class _DataScreenState
 
   bool showResult = false;
 
+  @override
+  void dispose() {
+    valueController.dispose();
+    super.dispose();
+  }
+
   final Map<String, double> dataBits = {
 
-    'bit': 1,
+    'bit': 1.0,
 
-    'byte': 8,
+    'byte': 8.0,
 
-    'kb': 8 * 1024,
+    'kb': 8.0 * 1024,
 
-    'mb': 8 * 1024 * 1024,
+    'mb': 8.0 * 1024 * 1024,
 
     'gb':
-    8 *
+    8.0 *
         1024 *
         1024 *
         1024,
 
     'tb':
-    8 *
+    8.0 *
         1024 *
         1024 *
         1024 *
         1024,
 
     'pb':
-    8 *
+    8.0 *
         1024 *
         1024 *
         1024 *
@@ -114,8 +120,12 @@ class _DataScreenState
       );
     }
 
-    return value
-        .toStringAsFixed(6)
+    final String formatted = value.toStringAsFixed(6);
+    if (formatted.contains('e') || formatted.contains('E')) {
+      return formatted;
+    }
+
+    return formatted
         .replaceAll(
       RegExp(r'0+$'),
       '',
@@ -409,7 +419,9 @@ class _DataScreenState
                 Future.delayed(
                   const Duration(milliseconds: 100),
                       () {
-                    scaffoldKey.currentState?.openDrawer();
+                    if (mounted) {
+                      scaffoldKey.currentState?.openDrawer();
+                    }
                   },
                 );
               },
@@ -423,17 +435,23 @@ class _DataScreenState
               ),
             ),
 
-            Text(
+            Expanded(
+              child: Text(
 
-              "Data Converter",
+                "Data Converter",
 
-              style: TextStyle(
+                textAlign: TextAlign.center,
 
-                color:
-                primaryText,
+                overflow: TextOverflow.ellipsis,
 
-                fontWeight:
-                FontWeight.bold,
+                style: TextStyle(
+
+                  color:
+                  primaryText,
+
+                  fontWeight:
+                  FontWeight.bold,
+                ),
               ),
             ),
 

@@ -195,6 +195,28 @@ class _UniScreenState
     },
   };
 
+  @override
+  void dispose() {
+    valueController.dispose();
+    super.dispose();
+  }
+
+  String formatValue(double value) {
+    if (value == 0) {
+      return '0';
+    }
+    if (value.abs() < 1e-6) {
+      return value.toStringAsExponential(4);
+    }
+    final String formatted = value.toStringAsFixed(8);
+    if (formatted.contains('e') || formatted.contains('E')) {
+      return formatted;
+    }
+    return formatted
+        .replaceAll(RegExp(r'0+$'), '')
+        .replaceAll(RegExp(r'\.$'), '');
+  }
+
   void clearAll() {
 
     FocusScope.of(context)
@@ -222,13 +244,17 @@ class _UniScreenState
     FocusScope.of(context)
         .unfocus();
 
-    double value =
+    final double? value =
         double.tryParse(
-          valueController.text,
-        ) ??
-            0;
+          valueController.text.trim(),
+        );
 
-    if (value == 0) {
+    if (value == null) {
+
+      setState(() {
+        showResult = false;
+        resultText = '';
+      });
 
       return;
     }
@@ -249,17 +275,10 @@ class _UniScreenState
         base /
             toBase[toIndex];
 
-    double finalResult =
-    double.parse(
-      result.toStringAsFixed(
-        8,
-      ),
-    );
-
     setState(() {
 
       resultText =
-      '$value ${labels[fromIndex]} = $finalResult ${labels[toIndex]}';
+      '${formatValue(value)} ${labels[fromIndex]} = ${formatValue(result)} ${labels[toIndex]}';
 
       showResult = true;
     });
@@ -283,13 +302,12 @@ class _UniScreenState
 
       if (showResult) {
 
-        double value =
+        final double? value =
             double.tryParse(
-              valueController.text,
-            ) ??
-                0;
+              valueController.text.trim(),
+            );
 
-        if (value == 0) {
+        if (value == null) {
 
           showResult =
           false;
@@ -316,15 +334,8 @@ class _UniScreenState
             base /
                 toBase[toIndex];
 
-        double finalResult =
-        double.parse(
-          result.toStringAsFixed(
-            8,
-          ),
-        );
-
         resultText =
-        '$value ${labels[fromIndex]} = $finalResult ${labels[toIndex]}';
+        '${formatValue(value)} ${labels[fromIndex]} = ${formatValue(result)} ${labels[toIndex]}';
       }
     });
   }
@@ -412,8 +423,10 @@ class _UniScreenState
 
                       () {
 
-                    scaffoldKey.currentState
-                        ?.openDrawer();
+                    if (mounted) {
+                      scaffoldKey.currentState
+                          ?.openDrawer();
+                    }
                   },
                 );
               },
@@ -426,17 +439,23 @@ class _UniScreenState
               ),
             ),
 
-            Text(
+            Expanded(
+              child: Text(
 
-              "Unit Converter",
+                "Unit Converter",
 
-              style: TextStyle(
+                textAlign: TextAlign.center,
 
-                color:
-                primaryText,
+                overflow: TextOverflow.ellipsis,
 
-                fontWeight:
-                FontWeight.bold,
+                style: TextStyle(
+
+                  color:
+                  primaryText,
+
+                  fontWeight:
+                  FontWeight.bold,
+                ),
               ),
             ),
 
@@ -689,6 +708,7 @@ class _UniScreenState
                                     child:
                                     Text(
                                       labels[index],
+                                      overflow: TextOverflow.ellipsis,
                                     ),
                                   );
                                 },
@@ -848,6 +868,7 @@ class _UniScreenState
                                     child:
                                     Text(
                                       labels[index],
+                                      overflow: TextOverflow.ellipsis,
                                     ),
                                   );
                                 },

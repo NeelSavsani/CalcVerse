@@ -49,8 +49,11 @@ class _EmiScreenState extends State<EmiScreen> {
   }
 
   String formatValue(double value) {
-    return value
-        .toStringAsFixed(2)
+    final String formatted = value.toStringAsFixed(2);
+    if (formatted.contains('e') || formatted.contains('E')) {
+      return formatted;
+    }
+    return formatted
         .replaceAll(RegExp(r'0+$'), '')
         .replaceAll(RegExp(r'\.$'), '');
   }
@@ -74,6 +77,13 @@ class _EmiScreenState extends State<EmiScreen> {
     final double emi = principal * monthlyRate * compound / (compound - 1);
     final double total = emi * months;
     final double interest = total - principal;
+
+    if (!emi.isFinite || !total.isFinite || !interest.isFinite) {
+      setState(() {
+        showResult = false;
+      });
+      return;
+    }
 
     setState(() {
       monthlyEmi = '\u20b9 ${formatValue(emi)}';
@@ -198,11 +208,15 @@ class _EmiScreenState extends State<EmiScreen> {
                 color: primaryText,
               ),
             ),
-            Text(
-              'EMI Calculator',
-              style: TextStyle(
-                color: primaryText,
-                fontWeight: FontWeight.bold,
+            Expanded(
+              child: Text(
+                'EMI Calculator',
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: primaryText,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
             IconButton(

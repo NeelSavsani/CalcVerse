@@ -65,6 +65,9 @@ class _BmiScreenState extends State<BmiScreen> {
     double weight = double.tryParse(weightController.text) ?? 0;
 
     if (height <= 0 || weight <= 0) {
+      setState(() {
+        showResult = false;
+      });
       return;
     }
 
@@ -83,7 +86,15 @@ class _BmiScreenState extends State<BmiScreen> {
       weightInKg = weight * 0.453592;
     }
 
-    bmi = weightInKg / (heightInMeters * heightInMeters);
+    final double computedBmi = weightInKg / (heightInMeters * heightInMeters);
+    if (!computedBmi.isFinite) {
+      setState(() {
+        showResult = false;
+      });
+      return;
+    }
+
+    bmi = computedBmi;
 
     if (bmi < 18.5) {
       bmiStatus = 'Underweight';
@@ -189,7 +200,9 @@ class _BmiScreenState extends State<BmiScreen> {
                 Future.delayed(
                   const Duration(milliseconds: 100),
                       () {
-                    scaffoldKey.currentState?.openDrawer();
+                    if (mounted) {
+                      scaffoldKey.currentState?.openDrawer();
+                    }
                   },
                 );
               },
@@ -198,11 +211,15 @@ class _BmiScreenState extends State<BmiScreen> {
                 color: primaryText,
               ),
             ),
-            Text(
-              "BMI Calculator",
-              style: TextStyle(
-                color: primaryText,
-                fontWeight: FontWeight.bold,
+            Expanded(
+              child: Text(
+                "BMI Calculator",
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: primaryText,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
             IconButton(
@@ -240,41 +257,39 @@ class _BmiScreenState extends State<BmiScreen> {
                 ),
               ),
               const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: RadioListTile<String>(
-                      value: 'Male',
-                      groupValue: gender,
-                      activeColor: Colors.orange,
-                      title: Text(
-                        'Male',
-                        style: TextStyle(color: primaryText),
+              RadioGroup<String>(
+                groupValue: gender,
+                onChanged: (value) {
+                  if (value != null) {
+                    setState(() {
+                      gender = value;
+                    });
+                  }
+                },
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: RadioListTile<String>(
+                        value: 'Male',
+                        activeColor: Colors.orange,
+                        title: Text(
+                          'Male',
+                          style: TextStyle(color: primaryText),
+                        ),
                       ),
-                      onChanged: (value) {
-                        setState(() {
-                          gender = value!;
-                        });
-                      },
                     ),
-                  ),
-                  Expanded(
-                    child: RadioListTile<String>(
-                      value: 'Female',
-                      groupValue: gender,
-                      activeColor: Colors.orange,
-                      title: Text(
-                        'Female',
-                        style: TextStyle(color: primaryText),
+                    Expanded(
+                      child: RadioListTile<String>(
+                        value: 'Female',
+                        activeColor: Colors.orange,
+                        title: Text(
+                          'Female',
+                          style: TextStyle(color: primaryText),
+                        ),
                       ),
-                      onChanged: (value) {
-                        setState(() {
-                          gender = value!;
-                        });
-                      },
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
               const SizedBox(height: 18),
               Row(
@@ -479,7 +494,10 @@ class _BmiScreenState extends State<BmiScreen> {
                           children: [
                             Positioned.fill(
                               child: CustomPaint(
-                                painter: BMIPainter(bmi: bmi),
+                                painter: BMIPainter(
+                                  bmi: bmi,
+                                  isDark: isDark,
+                                ),
                               ),
                             ),
                             Positioned(
@@ -522,20 +540,28 @@ class _BmiScreenState extends State<BmiScreen> {
 
 class BMIPainter extends CustomPainter {
   final double bmi;
+  final bool isDark;
 
   BMIPainter({
     required this.bmi,
+    required this.isDark,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
     final Offset center = Offset(
       size.width / 2,
-      size.height * 0.78,
+      size.height * 0.85,
     );
 
-    final double radius = size.width * 0.34;
-    final double strokeWidth = 24;
+    const double strokeWidth = 24;
+    final double radius = max(
+      20,
+      min(
+        (size.width / 2) - strokeWidth,
+        size.height * 0.50,
+      ),
+    );
 
     final Rect rect = Rect.fromCircle(
       center: center,
@@ -545,25 +571,44 @@ class BMIPainter extends CustomPainter {
     final Paint paint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = strokeWidth
-      ..strokeCap = StrokeCap.round;
+      ..strokeCap = StrokeCap.butt;
+
+    // Thresholds mapped linearly across BMI [10, 40]:
+    // 10 -> 18.5 (8.5/30), 18.5 -> 25 (6.5/30), 25 -> 30 (5/30), 30 -> 40 (10/30)
+    const double underweightSweep = pi * (8.5 / 30);
+    const double normalSweep = pi * (6.5 / 30);
+    const double overweightSweep = pi * (5.0 / 30);
+    const double obeseSweep = pi * (10.0 / 30);
 
     paint.color = Colors.orange;
-    canvas.drawArc(rect, pi, pi * 0.25, false, paint);
+    canvas.drawArc(rect, pi, underweightSweep, false, paint);
 
     paint.color = Colors.green;
-    canvas.drawArc(rect, pi * 1.25, pi * 0.25, false, paint);
+    canvas.drawArc(rect, pi + underweightSweep, normalSweep, false, paint);
 
     paint.color = Colors.amber;
-    canvas.drawArc(rect, pi * 1.5, pi * 0.20, false, paint);
+    canvas.drawArc(
+      rect,
+      pi + underweightSweep + normalSweep,
+      overweightSweep,
+      false,
+      paint,
+    );
 
     paint.color = Colors.red;
-    canvas.drawArc(rect, pi * 1.70, pi * 0.30, false, paint);
+    canvas.drawArc(
+      rect,
+      pi + underweightSweep + normalSweep + overweightSweep,
+      obeseSweep,
+      false,
+      paint,
+    );
 
     final double safeBMI = bmi.clamp(10, 40);
     final double progress = (safeBMI - 10) / 30;
     final double angle = pi + (progress * pi);
 
-    final double needleRadius = radius - 20;
+    final double needleRadius = radius - 18;
 
     final Offset needleEnd = Offset(
       center.dx + needleRadius * cos(angle),
@@ -571,7 +616,7 @@ class BMIPainter extends CustomPainter {
     );
 
     final Paint needlePaint = Paint()
-      ..color = Colors.black
+      ..color = isDark ? Colors.white : Colors.black
       ..strokeWidth = 4
       ..strokeCap = StrokeCap.round;
 
@@ -580,12 +625,12 @@ class BMIPainter extends CustomPainter {
     canvas.drawCircle(
       center,
       7,
-      Paint()..color = Colors.grey,
+      Paint()..color = isDark ? Colors.grey.shade300 : Colors.grey.shade700,
     );
   }
 
   @override
   bool shouldRepaint(covariant BMIPainter oldDelegate) {
-    return oldDelegate.bmi != bmi;
+    return oldDelegate.bmi != bmi || oldDelegate.isDark != isDark;
   }
 }

@@ -46,6 +46,12 @@ class _TemperatureScreenState
 
   Map<String, String> results = {};
 
+  @override
+  void dispose() {
+    valueController.dispose();
+    super.dispose();
+  }
+
   void clearAll() {
 
     FocusScope.of(context)
@@ -125,8 +131,16 @@ class _TemperatureScreenState
       double value,
       ) {
 
-    return value
-        .toStringAsFixed(4)
+    if (value.abs() < 1e-12) {
+      return '0';
+    }
+
+    final String formatted = value.toStringAsFixed(4);
+    if (formatted.contains('e') || formatted.contains('E')) {
+      return formatted;
+    }
+
+    return formatted
         .replaceAll(
       RegExp(r'0+$'),
       '',
@@ -142,11 +156,18 @@ class _TemperatureScreenState
     FocusScope.of(context)
         .unfocus();
 
-    double value =
+    final double? value =
         double.tryParse(
-          valueController.text,
-        ) ??
-            0;
+          valueController.text.trim(),
+        );
+
+    if (value == null) {
+      setState(() {
+        showResult = false;
+        results.clear();
+      });
+      return;
+    }
 
     double celsius =
     toCelsius(
@@ -236,6 +257,7 @@ class _TemperatureScreenState
             const TextInputType
                 .numberWithOptions(
               decimal: true,
+              signed: true,
             ),
 
             style: TextStyle(
@@ -413,7 +435,9 @@ class _TemperatureScreenState
                 Future.delayed(
                   const Duration(milliseconds: 100),
                       () {
-                    scaffoldKey.currentState?.openDrawer();
+                    if (mounted) {
+                      scaffoldKey.currentState?.openDrawer();
+                    }
                   },
                 );
               },
@@ -427,17 +451,23 @@ class _TemperatureScreenState
               ),
             ),
 
-            Text(
+            Expanded(
+              child: Text(
 
-              "Temperature Converter",
+                "Temperature Converter",
 
-              style: TextStyle(
+                textAlign: TextAlign.center,
 
-                color:
-                primaryText,
+                overflow: TextOverflow.ellipsis,
 
-                fontWeight:
-                FontWeight.bold,
+                style: TextStyle(
+
+                  color:
+                  primaryText,
+
+                  fontWeight:
+                  FontWeight.bold,
+                ),
               ),
             ),
 
