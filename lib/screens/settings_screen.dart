@@ -3,6 +3,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../widgets/app_drawer.dart';
+import '../widgets/bottom_banner_ad.dart';
 import 'more_apps_screen.dart';
 import 'theme_screen.dart';
 
@@ -299,6 +300,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       drawer: const AppDrawer(
         currentRoute: AppDrawer.settingsRoute,
       ),
+      bottomNavigationBar: const BottomBannerAd(),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),

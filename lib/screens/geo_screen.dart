@@ -2,7 +2,11 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../utils/history_item.dart';
+import '../utils/history_store.dart';
 import '../widgets/app_drawer.dart';
+import '../widgets/bottom_banner_ad.dart';
+import '../widgets/calculate_button.dart';
 
 enum _GeoShape {
   circle('Circle'),
@@ -48,6 +52,60 @@ class _GeoScreenState extends State<GeoScreen> {
 
   _GeoShape selectedShape = _GeoShape.circle;
   bool isShapeMenuOpen = false;
+  bool _hasCalculated = false;
+  bool _didRestoreHistory = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_didRestoreHistory) {
+      return;
+    }
+    _didRestoreHistory = true;
+    final Object? args = ModalRoute.of(context)?.settings.arguments;
+    if (args is HistoryItem && args.mode == HistoryMode.geometry) {
+      final Map<String, dynamic> inputs = args.inputs;
+      final String? shapeName = inputs['shape'] as String?;
+      if (shapeName != null) {
+        selectedShape = _GeoShape.values.firstWhere(
+          (s) => s.name == shapeName,
+          orElse: () => _GeoShape.circle,
+        );
+      }
+      final Map<String, dynamic> vals = inputs['values'] is Map
+          ? Map<String, dynamic>.from(inputs['values'] as Map)
+          : const {};
+      switch (selectedShape) {
+        case _GeoShape.circle:
+          circleRadius.text = vals['r'] as String? ?? '';
+          break;
+        case _GeoShape.rectangle:
+          rectLength.text = vals['l'] as String? ?? '';
+          rectWidth.text = vals['w'] as String? ?? '';
+          break;
+        case _GeoShape.triangle:
+          triA.text = vals['a'] as String? ?? '';
+          triB.text = vals['b'] as String? ?? '';
+          triC.text = vals['c'] as String? ?? '';
+          break;
+        case _GeoShape.cube:
+          cubeSide.text = vals['s'] as String? ?? '';
+          break;
+        case _GeoShape.cylinder:
+          cylRadius.text = vals['r'] as String? ?? '';
+          cylHeight.text = vals['h'] as String? ?? '';
+          break;
+        case _GeoShape.sphere:
+          sphereRadius.text = vals['r'] as String? ?? '';
+          break;
+        case _GeoShape.cone:
+          coneHeight.text = vals['h'] as String? ?? '';
+          coneRadius.text = vals['r'] as String? ?? '';
+          break;
+      }
+      _hasCalculated = true;
+    }
+  }
 
   // Controllers
   final TextEditingController circleRadius = TextEditingController();
@@ -110,6 +168,7 @@ class _GeoScreenState extends State<GeoScreen> {
   void _clearCurrent() {
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
+      _hasCalculated = false;
       switch (selectedShape) {
         case _GeoShape.circle:
           circleRadius.clear();
@@ -335,6 +394,81 @@ class _GeoScreenState extends State<GeoScreen> {
     }
   }
 
+  void _calculateAndSave({
+    required Color cyan,
+    required Color mint,
+    required Color violet,
+  }) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _hasCalculated = true);
+    final (results, errorMessage) = _computeResults(
+      cyan: cyan,
+      mint: mint,
+      violet: violet,
+    );
+    if (errorMessage != null || results.any((r) => r.value == '—')) {
+      return;
+    }
+    final Map<String, String> values;
+    final String summaryInput;
+    switch (selectedShape) {
+      case _GeoShape.circle:
+        final String r = circleRadius.text.trim();
+        values = {'r': r};
+        summaryInput = 'Circle • r=$r';
+        break;
+      case _GeoShape.rectangle:
+        final String l = rectLength.text.trim();
+        final String w = rectWidth.text.trim();
+        values = {'l': l, 'w': w};
+        summaryInput = 'Rectangle • l=$l, w=$w';
+        break;
+      case _GeoShape.triangle:
+        final String a = triA.text.trim();
+        final String b = triB.text.trim();
+        final String c = triC.text.trim();
+        values = {'a': a, 'b': b, 'c': c};
+        summaryInput = 'Triangle • a=$a, b=$b, c=$c';
+        break;
+      case _GeoShape.cube:
+        final String s = cubeSide.text.trim();
+        values = {'s': s};
+        summaryInput = 'Cube • s=$s';
+        break;
+      case _GeoShape.cylinder:
+        final String r = cylRadius.text.trim();
+        final String h = cylHeight.text.trim();
+        values = {'r': r, 'h': h};
+        summaryInput = 'Cylinder • r=$r, h=$h';
+        break;
+      case _GeoShape.sphere:
+        final String r = sphereRadius.text.trim();
+        values = {'r': r};
+        summaryInput = 'Sphere • r=$r';
+        break;
+      case _GeoShape.cone:
+        final String h = coneHeight.text.trim();
+        final String r = coneRadius.text.trim();
+        values = {'h': h, 'r': r};
+        summaryInput = 'Cone • h=$h, r=$r';
+        break;
+    }
+    HistoryStore.instance.add(
+      HistoryItem(
+        mode: HistoryMode.geometry,
+        expression: summaryInput,
+        displayExpression: summaryInput,
+        result: results.first.value,
+        displayResult: results.map((r) => '${r.label}: ${r.value}').join(' • '),
+        timestamp: DateTime.now(),
+        inputs: {
+          'shape': selectedShape.name,
+          'values': values,
+        },
+      ),
+    );
+  }
+
   Widget _buildCircleIconButton({
     required IconData icon,
     required VoidCallback onTap,
@@ -426,7 +560,11 @@ class _GeoScreenState extends State<GeoScreen> {
                 vertical: 14,
               ),
             ),
-            onChanged: (_) => setState(() {}),
+            onChanged: (_) {
+              if (_hasCalculated) {
+                setState(() => _hasCalculated = false);
+              }
+            },
           ),
         ),
       ],
@@ -664,11 +802,19 @@ class _GeoScreenState extends State<GeoScreen> {
         isDark ? const Color(0xFFFB7185) : const Color(0xFFDC2626);
 
     final (primaryFormula, secondaryFormula) = _shapeFormulas(selectedShape);
-    final (results, errorMessage) = _computeResults(
+    final (rawResults, rawErrorMessage) = _computeResults(
       cyan: cyan,
       mint: mint,
       violet: violet,
     );
+    final List<_ResultEntry> results = _hasCalculated
+        ? rawResults
+        : rawResults
+            .map(
+              (r) => _ResultEntry(label: r.label, value: '—', color: r.color),
+            )
+            .toList();
+    final String? errorMessage = _hasCalculated ? rawErrorMessage : null;
 
     return Scaffold(
       key: scaffoldKey,
@@ -677,6 +823,7 @@ class _GeoScreenState extends State<GeoScreen> {
       drawer: const AppDrawer(
         currentRoute: AppDrawer.geometryRoute,
       ),
+      bottomNavigationBar: const BottomBannerAd(),
       body: SafeArea(
         child: SingleChildScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -745,6 +892,7 @@ class _GeoScreenState extends State<GeoScreen> {
                         setState(() {
                           isShapeMenuOpen = false;
                           selectedShape = shape;
+                          _hasCalculated = false;
                         });
                       },
                       itemBuilder: (context) {
@@ -837,14 +985,15 @@ class _GeoScreenState extends State<GeoScreen> {
                   ),
                   const SizedBox(width: 8),
                   _buildCircleIconButton(
-                    icon: isDark
-                        ? Icons.wb_sunny_outlined
-                        : Icons.dark_mode_outlined,
+                    icon: Icons.history,
                     bgColor: headerBtnBg,
                     borderColor: borderColor,
                     iconColor: primaryText,
-                    tooltip: 'Toggle theme',
-                    onTap: widget.toggleTheme,
+                    tooltip: 'History',
+                    onTap: () => Navigator.pushNamed(
+                      context,
+                      AppDrawer.historyRoute,
+                    ),
                   ),
                 ],
               ),
@@ -930,6 +1079,14 @@ class _GeoScreenState extends State<GeoScreen> {
                       mutedText: mutedText,
                     ),
                     const SizedBox(height: 14),
+                    CalculateButton(
+                      onPressed: () => _calculateAndSave(
+                        cyan: cyan,
+                        mint: mint,
+                        violet: violet,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
                     SizedBox(
                       height: 46,
                       child: ElevatedButton(

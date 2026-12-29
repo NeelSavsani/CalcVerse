@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../utils/history_item.dart';
+import '../utils/history_store.dart';
 import '../widgets/app_drawer.dart';
+import '../widgets/bottom_banner_ad.dart';
+import '../widgets/calculate_button.dart';
 
 class _UnitItem {
   final String symbol;
@@ -45,6 +49,36 @@ class _UniScreenState extends State<UniScreen> {
   int toIndex = 4; // mi
   bool isFromMenuOpen = false;
   bool isToMenuOpen = false;
+  bool _hasCalculated = false;
+  bool _didRestoreHistory = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_didRestoreHistory) {
+      return;
+    }
+    _didRestoreHistory = true;
+    final Object? args = ModalRoute.of(context)?.settings.arguments;
+    if (args is HistoryItem && args.mode == HistoryMode.unit) {
+      final Map<String, dynamic> inputs = args.inputs;
+      final String? catName = inputs['category'] as String?;
+      if (catName != null) {
+        selectedCategory = _UnitCategory.values.firstWhere(
+          (c) => c.name == catName,
+          orElse: () => _UnitCategory.length,
+        );
+      }
+      final List<_UnitItem> units = _unitData[selectedCategory]!;
+      final int fIdx = (inputs['fromIndex'] as num?)?.toInt() ?? 0;
+      final int tIdx = (inputs['toIndex'] as num?)?.toInt() ?? 1;
+      fromIndex = fIdx.clamp(0, units.length - 1);
+      toIndex = tIdx.clamp(0, units.length - 1);
+      valueController.text = inputs['value'] as String? ?? '';
+      final double? val = double.tryParse(valueController.text.trim());
+      _hasCalculated = val != null && val.isFinite;
+    }
+  }
 
   static const Map<_UnitCategory, List<_UnitItem>> _unitData = {
     _UnitCategory.length: [
@@ -125,6 +159,7 @@ class _UniScreenState extends State<UniScreen> {
         _UnitCategory.speed => 1, // m/s
         _UnitCategory.time => 1, // min
       };
+      _hasCalculated = false;
     });
   }
 
@@ -132,6 +167,7 @@ class _UniScreenState extends State<UniScreen> {
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       valueController.clear();
+      _hasCalculated = false;
     });
   }
 
@@ -141,7 +177,41 @@ class _UniScreenState extends State<UniScreen> {
       final int temp = fromIndex;
       fromIndex = toIndex;
       toIndex = temp;
+      _hasCalculated = false;
     });
+  }
+
+  void _calculateAndSave() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final String raw = valueController.text.trim();
+    final double? inputVal = double.tryParse(raw);
+    final bool valid = inputVal != null && inputVal.isFinite;
+    setState(() => _hasCalculated = valid);
+    if (!valid) {
+      return;
+    }
+    final List<_UnitItem> units = _unitData[selectedCategory]!;
+    final _UnitItem from = units[fromIndex];
+    final _UnitItem to = units[toIndex];
+    final String converted =
+        _formatValue((inputVal * from.toBase) / to.toBase);
+    HistoryStore.instance.add(
+      HistoryItem(
+        mode: HistoryMode.unit,
+        expression: '${selectedCategory.label} • $raw ${from.symbol} → ${to.symbol}',
+        displayExpression:
+            '${selectedCategory.label} • $raw ${from.symbol} → ${to.symbol}',
+        result: converted,
+        displayResult: '$converted ${to.symbol}',
+        timestamp: DateTime.now(),
+        inputs: {
+          'value': raw,
+          'category': selectedCategory.name,
+          'fromIndex': fromIndex,
+          'toIndex': toIndex,
+        },
+      ),
+    );
   }
 
   String _addCommas(String intPart) {
@@ -420,7 +490,8 @@ class _UniScreenState extends State<UniScreen> {
         isDark ? const Color(0xFFFB7185) : const Color(0xFFDC2626);
 
     final List<_UnitItem> units = _unitData[selectedCategory]!;
-    final double? inputVal = double.tryParse(valueController.text.trim());
+    final double? inputVal =
+        _hasCalculated ? double.tryParse(valueController.text.trim()) : null;
     final bool hasValidInput = inputVal != null && inputVal.isFinite;
     final double baseValue =
         hasValidInput ? inputVal * units[fromIndex].toBase : 0;
@@ -434,6 +505,7 @@ class _UniScreenState extends State<UniScreen> {
       drawer: const AppDrawer(
         currentRoute: AppDrawer.unitRoute,
       ),
+      bottomNavigationBar: const BottomBannerAd(),
       body: SafeArea(
         child: SingleChildScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -475,14 +547,15 @@ class _UniScreenState extends State<UniScreen> {
                     ),
                   ),
                   _buildCircleIconButton(
-                    icon: isDark
-                        ? Icons.wb_sunny_outlined
-                        : Icons.dark_mode_outlined,
+                    icon: Icons.history,
                     bgColor: headerBtnBg,
                     borderColor: borderColor,
                     iconColor: primaryText,
-                    tooltip: 'Toggle theme',
-                    onTap: widget.toggleTheme,
+                    tooltip: 'History',
+                    onTap: () => Navigator.pushNamed(
+                      context,
+                      AppDrawer.historyRoute,
+                    ),
                   ),
                 ],
               ),
@@ -607,7 +680,11 @@ class _UniScreenState extends State<UniScreen> {
                                   vertical: 14,
                                 ),
                               ),
-                              onChanged: (_) => setState(() {}),
+                              onChanged: (_) {
+                                if (_hasCalculated) {
+                                  setState(() => _hasCalculated = false);
+                                }
+                              },
                             ),
                           ),
                         ),
@@ -625,6 +702,7 @@ class _UniScreenState extends State<UniScreen> {
                             setState(() {
                               isFromMenuOpen = false;
                               fromIndex = idx;
+                              _hasCalculated = false;
                             });
                           },
                           isDark: isDark,
@@ -717,6 +795,7 @@ class _UniScreenState extends State<UniScreen> {
                               setState(() {
                                 isToMenuOpen = false;
                                 toIndex = idx;
+                                _hasCalculated = false;
                               });
                             },
                             isDark: isDark,
@@ -733,6 +812,10 @@ class _UniScreenState extends State<UniScreen> {
                     ),
 
                     const SizedBox(height: 14),
+
+                    CalculateButton(onPressed: _calculateAndSave),
+
+                    const SizedBox(height: 10),
 
                     SizedBox(
                       height: 46,

@@ -1,9 +1,26 @@
+import 'dart:async';
+
 import 'package:calculator_app/main.dart';
 import 'package:calculator_app/utils/calculator_logic.dart';
+import 'package:calculator_app/utils/history_store.dart';
+import 'package:calculator_app/widgets/bottom_banner_ad.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    HistoryStore.instance.resetForTesting();
+    await HistoryStore.instance.load();
+  });
+
+  Future<void> tapCalculate(WidgetTester tester) async {
+    await tester.ensureVisible(find.text('Calculate'));
+    await tester.tap(find.text('Calculate'));
+    await tester.pumpAndSettle();
+  }
   test('calculate handles valid expressions, scientific functions, and errors',
       () {
     expect(calculate('2+3×4'), '14.0');
@@ -38,6 +55,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('AC'), findsOneWidget);
+    expect(find.byType(BottomBannerAd), findsNothing);
 
     final screens = <String, String>{
       'Trigonometry': 'Trigonometry',
@@ -56,6 +74,17 @@ void main() {
     for (final entry in screens.entries) {
       await openScreen(tester, entry.key);
       expect(find.text(entry.value), findsWidgets);
+      expect(find.byIcon(Icons.wb_sunny_outlined), findsNothing);
+      expect(find.byIcon(Icons.dark_mode_outlined), findsNothing);
+      if (entry.key != 'Settings') {
+        expect(find.byIcon(Icons.menu), findsOneWidget);
+        expect(find.byIcon(Icons.history), findsOneWidget);
+      }
+      if (entry.key == 'Basic') {
+        expect(find.byType(BottomBannerAd), findsNothing);
+      } else {
+        expect(find.byType(BottomBannerAd), findsOneWidget);
+      }
     }
   });
 
@@ -69,9 +98,12 @@ void main() {
     // Formula/figure card must NOT be present
     expect(find.text('Formula'), findsNothing);
 
-    // Functions tab: 30 deg matches mockup values
+    // Functions tab: 30 deg matches mockup values only after tapping '='
     final fields = find.byType(TextField);
     await tester.enterText(fields.at(0), '30');
+    await tester.pump();
+    expect(find.text('0.5000'), findsNothing);
+    await tester.tap(find.text('='));
     await tester.pump();
     expect(find.text('0.5000'), findsOneWidget);
     expect(find.text('0.8660'), findsOneWidget);
@@ -85,6 +117,7 @@ void main() {
 
     // tan(90 deg) is Undefined
     await tester.enterText(fields.at(0), '90');
+    await tester.tap(find.text('='));
     await tester.pump();
     expect(find.text('Undefined'), findsOneWidget);
 
@@ -101,6 +134,8 @@ void main() {
     await tester.enterText(triFields.at(0), '3');
     await tester.enterText(triFields.at(1), '4');
     await tester.pump();
+    expect(find.text('5.00'), findsNothing);
+    await tapCalculate(tester);
     expect(find.text('5.00'), findsOneWidget);
     expect(find.text('36.87°'), findsOneWidget);
     expect(find.text('Formula'), findsOneWidget);
@@ -112,34 +147,39 @@ void main() {
     expect(tester.widget<TextField>(triFields.at(3)).enabled, isFalse);
 
     // Clear with AC -> all 4 fields re-enable, then solve using c=10 & θ=30°
+    await tester.ensureVisible(find.text('AC'));
     await tester.tap(find.text('AC'));
     await tester.pump();
     expect(tester.widget<TextField>(triFields.at(2)).enabled, isTrue);
     expect(tester.widget<TextField>(triFields.at(3)).enabled, isTrue);
     await tester.enterText(triFields.at(2), '10');
     await tester.enterText(triFields.at(3), '30');
-    await tester.pump();
+    await tapCalculate(tester);
     expect(find.text('5.00'), findsOneWidget);
     expect(find.text('8.66'), findsOneWidget);
     expect(tester.widget<TextField>(triFields.at(0)).enabled, isFalse);
     expect(tester.widget<TextField>(triFields.at(1)).enabled, isFalse);
 
     // Invalid: hypotenuse <= leg shows error
+    await tester.ensureVisible(find.text('AC'));
     await tester.tap(find.text('AC'));
     await tester.pump();
     await tester.enterText(triFields.at(0), '6');
     await tester.enterText(triFields.at(2), '4');
-    await tester.pump();
+    await tapCalculate(tester);
     expect(
       find.text('Hypotenuse (c) must be greater than Opposite (a).'),
       findsOneWidget,
     );
 
-    // Deg <-> Rad tab: 180 -> 3.1416
+    // Deg <-> Rad tab: 180 -> 3.1416 on Calculate
+    await tester.ensureVisible(find.byIcon(Icons.swap_horiz_rounded));
     await tester.tap(find.byIcon(Icons.swap_horiz_rounded));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).at(0), '180');
     await tester.pump();
+    expect(find.text('3.1416'), findsNothing);
+    await tapCalculate(tester);
     expect(find.text('3.1416'), findsOneWidget);
 
     await tester.tap(find.text('AC'));
@@ -161,11 +201,13 @@ void main() {
     final fields = find.byType(TextField);
     await tester.enterText(fields.at(0), '25');
     await tester.pump();
+    expect(tester.widget<TextField>(fields.at(1)).controller?.text, '');
+    await tapCalculate(tester);
     expect(tester.widget<TextField>(fields.at(1)).controller?.text, '77');
     expect(tester.widget<TextField>(fields.at(2)).controller?.text, '298.15');
 
     await tester.enterText(fields.at(0), '-40');
-    await tester.pump();
+    await tapCalculate(tester);
     expect(tester.widget<TextField>(fields.at(1)).controller?.text, '-40');
     expect(tester.widget<TextField>(fields.at(2)).controller?.text, '233.15');
 
@@ -186,11 +228,14 @@ void main() {
     // Default Circle: r=5 -> Area 78.54, Perimeter 31.42, Diameter 10.00
     await tester.enterText(find.byType(TextField), '5');
     await tester.pump();
+    expect(find.text('78.54'), findsNothing);
+    await tapCalculate(tester);
     expect(find.text('78.54'), findsOneWidget);
     expect(find.text('31.42'), findsOneWidget);
     expect(find.text('10.00'), findsOneWidget);
 
     // Open dropdown and verify all 7 shapes exist
+    await tester.ensureVisible(find.text('Circle'));
     await tester.tap(find.text('Circle'));
     await tester.pumpAndSettle();
     for (final shape in [
@@ -212,7 +257,7 @@ void main() {
     await tester.enterText(fields.at(0), '1');
     await tester.enterText(fields.at(1), '2');
     await tester.enterText(fields.at(2), '10');
-    await tester.pump();
+    await tapCalculate(tester);
 
     expect(find.text('—'), findsNWidgets(2));
     expect(
@@ -339,6 +384,8 @@ void main() {
     await tester.enterText(fields.at(1), '8.5');
     await tester.enterText(fields.at(2), '5');
     await tester.pump();
+    expect(find.text('₹10,258'), findsNothing);
+    await tapCalculate(tester);
 
     expect(find.text('₹10,258'), findsOneWidget);
     expect(find.text('₹5,00,000'), findsOneWidget);
@@ -350,6 +397,7 @@ void main() {
     expect(find.text('₹0'), findsOneWidget);
 
     // Dropdown shows Year and Months
+    await tester.ensureVisible(find.text('Year').first);
     await tester.tap(find.text('Year').first);
     await tester.pumpAndSettle();
     expect(find.text('Months'), findsOneWidget);
@@ -357,7 +405,7 @@ void main() {
     await tester.tap(find.text('Months'));
     await tester.pumpAndSettle();
     await tester.enterText(fields.at(2), '60');
-    await tester.pump();
+    await tapCalculate(tester);
     expect(find.text('₹10,258'), findsOneWidget);
   });
 
@@ -374,6 +422,8 @@ void main() {
 
     await tester.enterText(find.byType(TextField), '10000');
     await tester.pump();
+    expect(find.text('₹11,800.00'), findsNothing);
+    await tapCalculate(tester);
 
     expect(find.text('₹10,000.00'), findsOneWidget);
     expect(find.text('₹1,800.00'), findsNWidgets(2)); // Total GST + IGST
@@ -381,7 +431,7 @@ void main() {
     expect(find.text('₹11,800.00'), findsOneWidget);
 
     await tester.tap(find.text('Remove GST (−)'));
-    await tester.pump();
+    await tapCalculate(tester);
     expect(find.text('₹8,474.58'), findsOneWidget);
     expect(find.text('₹1,525.42'), findsNWidgets(2));
   });
@@ -397,6 +447,8 @@ void main() {
 
     await tester.enterText(find.byType(TextField), '4');
     await tester.pump();
+    expect(find.text('4,096'), findsNothing);
+    await tapCalculate(tester);
 
     expect(find.text('34,359,738,368'), findsOneWidget);
     expect(find.text('4,294,967,296'), findsOneWidget);
@@ -406,8 +458,9 @@ void main() {
     expect(find.text('0.000003815'), findsOneWidget);
 
     // Swap GB <-> MB
+    await tester.ensureVisible(find.byIcon(Icons.swap_vert_rounded));
     await tester.tap(find.byIcon(Icons.swap_vert_rounded));
-    await tester.pump();
+    await tapCalculate(tester);
     expect(find.text('0.003906'), findsNWidgets(2)); // To field + GB row
   });
 
@@ -420,6 +473,8 @@ void main() {
 
     await tester.enterText(find.byType(TextField), '10');
     await tester.pump();
+    expect(find.text('6.2137'), findsNothing);
+    await tapCalculate(tester);
 
     expect(find.text('Quick Equivalents'), findsOneWidget);
     expect(find.text('6.2137'), findsNWidgets(2)); // To field + mi row
@@ -427,6 +482,7 @@ void main() {
     expect(find.text('1,000,000'), findsOneWidget);
     expect(find.text('10,000,000'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('Weight'));
     await tester.tap(find.text('Weight'));
     await tester.pump();
     expect(find.text('kg'), findsWidgets);
@@ -504,7 +560,133 @@ void main() {
     expect(find.text('SamVibhag'), findsOneWidget);
   });
 
-  testWidgets('bmi screen calculates live with scale bar and healthy range',
+  testWidgets('history screen Open restores calculation and Clear All confirms',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+
+    // Save a Basic calculation: 125 × 25 = 3,125
+    for (final key in ['1', '2', '5', '×', '2', '5', '=']) {
+      await tester.tap(find.text(key).last);
+      await tester.pump();
+    }
+
+    // Switch to Scientific and save: sin(30) = 0.5
+    await tester.tap(find.text('Basic'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Scientific'));
+    await tester.pumpAndSettle();
+    for (final key in ['sin', '3', '0', '=']) {
+      await tester.tap(find.text(key).last);
+      await tester.pump();
+    }
+
+    // Open History
+    await tester.tap(find.byIcon(Icons.history));
+    await tester.pumpAndSettle();
+
+    expect(find.text('2 saved'), findsOneWidget);
+    expect(find.text('Basic'), findsOneWidget);
+    expect(find.text('Scientific'), findsOneWidget);
+    expect(find.text('= 3,125'), findsOneWidget);
+    expect(find.text('= 0.5'), findsOneWidget);
+
+    // Click Open on latest (Scientific) entry after switching back to Basic
+    await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Scientific'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Basic'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.history));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open').first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Scientific'), findsOneWidget);
+    expect(find.text('sin(30)'), findsOneWidget);
+    expect(find.text('0.5'), findsOneWidget);
+
+    // Reopen History -> Delete single item
+    await tester.tap(find.byIcon(Icons.history));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete').first);
+    await tester.pumpAndSettle();
+    expect(find.text('1 saved'), findsOneWidget);
+
+    // Clear All -> No keeps data
+    await tester.tap(find.text('Clear All'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('No'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 saved'), findsOneWidget);
+
+    // Clear All -> Yes deletes all data
+    await tester.tap(find.text('Clear All'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Yes'));
+    await tester.pumpAndSettle();
+    expect(find.text('0 saved'), findsOneWidget);
+    expect(find.text('No History Yet'), findsOneWidget);
+  });
+
+  testWidgets('header history icon opens History and restores BMI item (no sidebar history)',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+
+    // Calculate BMI -> saves to persistent HistoryStore
+    await openScreen(tester, 'BMI');
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), '175');
+    await tester.enterText(fields.at(1), '68');
+    await tapCalculate(tester);
+    expect(find.text('22.2'), findsOneWidget);
+
+    // Simulate app restart: clear in-memory store & reload from SharedPreferences
+    HistoryStore.instance.resetForTesting();
+    await HistoryStore.instance.load();
+    expect(HistoryStore.instance.items.length, 1);
+
+    // Open drawer and verify the footer History icon has been removed
+    final ScaffoldState scaffoldState =
+        tester.state<ScaffoldState>(find.byType(Scaffold).first);
+    scaffoldState.openDrawer();
+    await tester.pumpAndSettle();
+    expect(find.text('v1.0'), findsOneWidget);
+    expect(find.byIcon(Icons.history_rounded), findsNothing);
+    scaffoldState.closeDrawer();
+    await tester.pumpAndSettle();
+
+    // Tap the top-right header History icon on BMI Calculator
+    await tester.ensureVisible(find.byIcon(Icons.history));
+    await tester.tap(find.byIcon(Icons.history));
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 saved'), findsOneWidget);
+    expect(find.text('BMI'), findsOneWidget);
+    expect(find.text('22.2 (Normal)'), findsOneWidget);
+
+    // Tap Open -> navigates to BMI Calculator with restored inputs & result
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(find.text('BMI Calculator'), findsOneWidget);
+    expect(find.text('22.2'), findsOneWidget);
+    expect(find.text('56.7 - 76.3 kg'), findsOneWidget);
+  });
+
+  testWidgets('bmi screen calculates on button tap with scale bar and healthy range',
       (tester) async {
     await tester.pumpWidget(const MyApp());
     await tester.pumpAndSettle();
@@ -515,6 +697,8 @@ void main() {
     await tester.enterText(fields.at(0), '175');
     await tester.enterText(fields.at(1), '68');
     await tester.pump();
+    expect(find.text('22.2'), findsNothing);
+    await tapCalculate(tester);
 
     expect(find.text('22.2'), findsOneWidget);
     expect(find.text('Normal Weight'), findsNWidgets(2)); // badge + legend
@@ -524,5 +708,77 @@ void main() {
     await tester.pump();
     expect(find.text('22.2'), findsNothing);
     expect(find.text('56.7 - 76.3 kg'), findsNothing);
+  });
+
+  testWidgets('BottomBannerAd collapses immediately when offline',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          bottomNavigationBar: BottomBannerAd(
+            connectivityChecker: () async => [ConnectivityResult.none],
+            connectivityStreamFactory: () => const Stream.empty(),
+            adLoader: (context, onFailed) async => const Text('Loaded Ad'),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('banner_ad_shimmer')), findsNothing);
+    expect(find.text('Loaded Ad'), findsNothing);
+  });
+
+  testWidgets(
+      'BottomBannerAd shows shimmer on slow network and collapses after 8s',
+      (tester) async {
+    final Completer<Widget?> slowAd = Completer<Widget?>();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          bottomNavigationBar: BottomBannerAd(
+            connectivityChecker: () async => [ConnectivityResult.mobile],
+            connectivityStreamFactory: () => const Stream.empty(),
+            adLoader: (context, onFailed) => slowAd.future,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 3));
+
+    // Shimmer still visible while waiting for slow network
+    expect(find.byKey(const Key('banner_ad_shimmer')), findsOneWidget);
+
+    // At 8 seconds, shimmer collapses
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.byKey(const Key('banner_ad_shimmer')), findsNothing);
+    expect(find.text('Loaded Ad'), findsNothing);
+  });
+
+  testWidgets('BottomBannerAd replaces shimmer when ad loads before 8s',
+      (tester) async {
+    final Completer<Widget?> adCompleter = Completer<Widget?>();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          bottomNavigationBar: BottomBannerAd(
+            connectivityChecker: () async => [ConnectivityResult.wifi],
+            connectivityStreamFactory: () => const Stream.empty(),
+            adLoader: (context, onFailed) => adCompleter.future,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byKey(const Key('banner_ad_shimmer')), findsOneWidget);
+
+    adCompleter.complete(const SizedBox(height: 50, child: Text('Loaded Ad')));
+    await tester.pump();
+
+    expect(find.byKey(const Key('banner_ad_shimmer')), findsNothing);
+    expect(find.text('Loaded Ad'), findsOneWidget);
   });
 }

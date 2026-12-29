@@ -1,4 +1,8 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 import 'screens/data_screen.dart';
 import 'screens/emi_screen.dart';
@@ -11,9 +15,23 @@ import 'screens/uni_screen.dart';
 import 'widgets/app_drawer.dart';
 import 'screens/age_screen.dart';
 import 'screens/bmi_screen.dart';
+import 'screens/history_screen.dart';
 import 'screens/settings_screen.dart';
+import 'utils/history_store.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await HistoryStore.instance.load();
+
+  if (!kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS)) {
+    unawaited(
+      MobileAds.instance.initialize().catchError((Object _) {
+        return InitializationStatus(const <String, AdapterStatus>{});
+      }),
+    );
+  }
 
   runApp(
     const MyApp(),
@@ -258,6 +276,9 @@ class _MyAppState
 
           onThemeModeChanged: setThemeMode,
         ),
+
+        // HISTORY
+        AppDrawer.historyRoute: (_) => const HistoryScreen(),
       },
     );
   }

@@ -2,7 +2,11 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../utils/history_item.dart';
+import '../utils/history_store.dart';
 import '../widgets/app_drawer.dart';
+import '../widgets/bottom_banner_ad.dart';
+import '../widgets/calculate_button.dart';
 
 enum _HeightUnit {
   cm('cm'),
@@ -45,6 +49,40 @@ class _BmiScreenState extends State<BmiScreen> {
   _WeightUnit weightUnit = _WeightUnit.kg;
   bool isHeightMenuOpen = false;
   bool isWeightMenuOpen = false;
+  bool _hasCalculated = false;
+  bool _didRestoreHistory = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_didRestoreHistory) {
+      return;
+    }
+    _didRestoreHistory = true;
+    final Object? args = ModalRoute.of(context)?.settings.arguments;
+    if (args is HistoryItem && args.mode == HistoryMode.bmi) {
+      final Map<String, dynamic> inputs = args.inputs;
+      heightController.text = inputs['height'] as String? ?? '';
+      weightController.text = inputs['weight'] as String? ?? '';
+      final String? hName = inputs['heightUnit'] as String?;
+      final String? wName = inputs['weightUnit'] as String?;
+      if (hName != null) {
+        heightUnit = _HeightUnit.values.firstWhere(
+          (u) => u.name == hName,
+          orElse: () => _HeightUnit.cm,
+        );
+      }
+      if (wName != null) {
+        weightUnit = _WeightUnit.values.firstWhere(
+          (u) => u.name == wName,
+          orElse: () => _WeightUnit.kg,
+        );
+      }
+      final double? hm = _heightInMeters();
+      final double? wk = _weightInKg();
+      _hasCalculated = hm != null && wk != null;
+    }
+  }
 
   @override
   void dispose() {
@@ -60,7 +98,48 @@ class _BmiScreenState extends State<BmiScreen> {
       weightController.clear();
       heightUnit = _HeightUnit.cm;
       weightUnit = _WeightUnit.kg;
+      _hasCalculated = false;
     });
+  }
+
+  void _calculateAndSave() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final double? heightM = _heightInMeters();
+    final double? weightKg = _weightInKg();
+    final bool valid =
+        heightM != null && weightKg != null && (weightKg / (heightM * heightM)).isFinite;
+    setState(() => _hasCalculated = valid);
+    if (!valid) {
+      return;
+    }
+    final double bmi = weightKg / (heightM * heightM);
+    final String shortCat = bmi < 18.5
+        ? 'Underweight'
+        : bmi < 25
+            ? 'Normal'
+            : bmi < 30
+                ? 'Overweight'
+                : 'Obese';
+    final String hRaw = heightController.text.trim();
+    final String wRaw = weightController.text.trim();
+    final String bmiStr = bmi.toStringAsFixed(1);
+    HistoryStore.instance.add(
+      HistoryItem(
+        mode: HistoryMode.bmi,
+        expression: '$hRaw ${heightUnit.label} • $wRaw ${weightUnit.label}',
+        displayExpression:
+            '$hRaw ${heightUnit.label} • $wRaw ${weightUnit.label}',
+        result: bmiStr,
+        displayResult: '$bmiStr ($shortCat)',
+        timestamp: DateTime.now(),
+        inputs: {
+          'height': hRaw,
+          'weight': wRaw,
+          'heightUnit': heightUnit.name,
+          'weightUnit': weightUnit.name,
+        },
+      ),
+    );
   }
 
   double? _heightInMeters() {
@@ -323,8 +402,8 @@ class _BmiScreenState extends State<BmiScreen> {
     final Color clearBtnText =
         isDark ? const Color(0xFFFB7185) : const Color(0xFFDC2626);
 
-    final double? heightM = _heightInMeters();
-    final double? weightKg = _weightInKg();
+    final double? heightM = _hasCalculated ? _heightInMeters() : null;
+    final double? weightKg = _hasCalculated ? _weightInKg() : null;
     final double? computedBmi =
         (heightM != null && weightKg != null)
             ? weightKg / (heightM * heightM)
@@ -369,6 +448,7 @@ class _BmiScreenState extends State<BmiScreen> {
       drawer: const AppDrawer(
         currentRoute: AppDrawer.bmiRoute,
       ),
+      bottomNavigationBar: const BottomBannerAd(),
       body: SafeArea(
         child: SingleChildScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -410,14 +490,15 @@ class _BmiScreenState extends State<BmiScreen> {
                     ),
                   ),
                   _buildCircleIconButton(
-                    icon: isDark
-                        ? Icons.wb_sunny_outlined
-                        : Icons.dark_mode_outlined,
+                    icon: Icons.history,
                     bgColor: headerBtnBg,
                     borderColor: borderColor,
                     iconColor: primaryText,
-                    tooltip: 'Toggle theme',
-                    onTap: widget.toggleTheme,
+                    tooltip: 'History',
+                    onTap: () => Navigator.pushNamed(
+                      context,
+                      AppDrawer.historyRoute,
+                    ),
                   ),
                 ],
               ),
@@ -475,7 +556,11 @@ class _BmiScreenState extends State<BmiScreen> {
                                   vertical: 14,
                                 ),
                               ),
-                              onChanged: (_) => setState(() {}),
+                              onChanged: (_) {
+                                if (_hasCalculated) {
+                                  setState(() => _hasCalculated = false);
+                                }
+                              },
                             ),
                           ),
                         ),
@@ -494,6 +579,7 @@ class _BmiScreenState extends State<BmiScreen> {
                             setState(() {
                               isHeightMenuOpen = false;
                               heightUnit = unit;
+                              _hasCalculated = false;
                             });
                           },
                           cardColor: cardColor,
@@ -550,7 +636,11 @@ class _BmiScreenState extends State<BmiScreen> {
                                   vertical: 14,
                                 ),
                               ),
-                              onChanged: (_) => setState(() {}),
+                              onChanged: (_) {
+                                if (_hasCalculated) {
+                                  setState(() => _hasCalculated = false);
+                                }
+                              },
                             ),
                           ),
                         ),
@@ -569,6 +659,7 @@ class _BmiScreenState extends State<BmiScreen> {
                             setState(() {
                               isWeightMenuOpen = false;
                               weightUnit = unit;
+                              _hasCalculated = false;
                             });
                           },
                           cardColor: cardColor,
@@ -582,6 +673,10 @@ class _BmiScreenState extends State<BmiScreen> {
                     ),
 
                     const SizedBox(height: 16),
+
+                    CalculateButton(onPressed: _calculateAndSave),
+
+                    const SizedBox(height: 10),
 
                     SizedBox(
                       width: double.infinity,

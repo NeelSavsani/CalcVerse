@@ -2,7 +2,11 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../utils/history_item.dart';
+import '../utils/history_store.dart';
 import '../widgets/app_drawer.dart';
+import '../widgets/bottom_banner_ad.dart';
+import '../widgets/calculate_button.dart';
 
 class TrigoScreen extends StatefulWidget {
   final bool isDark;
@@ -31,7 +35,39 @@ class _TrigoScreenState extends State<TrigoScreen> {
 
   int selectedTab = 0; // 0: Functions, 1: Triangle, 2: Deg <-> Rad
   bool isDegrees = true;
-  bool _isUpdatingConverter = false;
+  bool _functionsCalculated = false;
+  bool _triangleCalculated = false;
+  bool _lastEditedDeg = true;
+  bool _didRestoreHistory = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_didRestoreHistory) {
+      return;
+    }
+    _didRestoreHistory = true;
+    final Object? args = ModalRoute.of(context)?.settings.arguments;
+    if (args is HistoryItem && args.mode == HistoryMode.trigonometry) {
+      final Map<String, dynamic> inputs = args.inputs;
+      selectedTab = (inputs['tab'] as num?)?.toInt() ?? 0;
+      isDegrees = (inputs['isDegrees'] as bool?) ?? args.isDegrees;
+      if (selectedTab == 0) {
+        angleController.text = inputs['angle'] as String? ?? '';
+        _functionsCalculated = angleController.text.trim().isNotEmpty;
+      } else if (selectedTab == 1) {
+        oppController.text = inputs['opp'] as String? ?? '';
+        adjController.text = inputs['adj'] as String? ?? '';
+        hypController.text = inputs['hyp'] as String? ?? '';
+        triAngleController.text = inputs['triAngle'] as String? ?? '';
+        _triangleCalculated = true;
+      } else if (selectedTab == 2) {
+        _lastEditedDeg = (inputs['lastEditedDeg'] as bool?) ?? true;
+        degController.text = inputs['deg'] as String? ?? '';
+        radController.text = inputs['rad'] as String? ?? '';
+      }
+    }
+  }
 
   @override
   void dispose() {
@@ -54,35 +90,266 @@ class _TrigoScreenState extends State<TrigoScreen> {
   }
 
   void _onDegChanged(String text) {
-    if (_isUpdatingConverter) {
-      return;
-    }
-    _isUpdatingConverter = true;
-    final double? deg = double.tryParse(text.trim());
-    if (deg == null) {
-      radController.text = '';
-    } else {
-      final double rad = deg * pi / 180;
-      radController.text = _formatFixed(rad, 4);
-    }
-    _isUpdatingConverter = false;
-    setState(() {});
+    _lastEditedDeg = true;
   }
 
   void _onRadChanged(String text) {
-    if (_isUpdatingConverter) {
+    _lastEditedDeg = false;
+  }
+
+  void _calculateFunctions() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final String raw = angleController.text.trim();
+    final double? inputValue = double.tryParse(raw);
+    setState(() => _functionsCalculated = inputValue != null);
+    if (inputValue == null) {
       return;
     }
-    _isUpdatingConverter = true;
-    final double? rad = double.tryParse(text.trim());
-    if (rad == null) {
-      degController.text = '';
-    } else {
-      final double deg = rad * 180 / pi;
-      degController.text = _formatFixed(deg, 4);
+    final double rad = isDegrees ? inputValue * pi / 180 : inputValue;
+    final double sinVal = sin(rad);
+    final double cosVal = cos(rad);
+    final String sinText = _formatFixed(sinVal, 4);
+    final String cosText = _formatFixed(cosVal, 4);
+    final String tanText =
+        cosVal.abs() < 1e-12 ? 'Undefined' : _formatFixed(sinVal / cosVal, 4);
+    final String unitLabel = isDegrees ? '°' : ' rad';
+    HistoryStore.instance.add(
+      HistoryItem(
+        mode: HistoryMode.trigonometry,
+        expression: 'Functions($raw$unitLabel)',
+        displayExpression: 'Functions • $raw$unitLabel',
+        result: sinText,
+        displayResult: 'sin $sinText • cos $cosText • tan $tanText',
+        isDegrees: isDegrees,
+        timestamp: DateTime.now(),
+        inputs: {
+          'tab': 0,
+          'isDegrees': isDegrees,
+          'angle': raw,
+        },
+      ),
+    );
+  }
+
+  ({
+    double? a,
+    double? b,
+    double? c,
+    double? thetaRad,
+    String? message,
+    bool isError,
+  }) _solveTriangle() {
+    final String oppRaw = oppController.text.trim();
+    final String adjRaw = adjController.text.trim();
+    final String hypRaw = hypController.text.trim();
+    final String angRaw = triAngleController.text.trim();
+
+    final double? oppIn = oppRaw.isEmpty ? null : double.tryParse(oppRaw);
+    final double? adjIn = adjRaw.isEmpty ? null : double.tryParse(adjRaw);
+    final double? hypIn = hypRaw.isEmpty ? null : double.tryParse(hypRaw);
+    final double? angIn = angRaw.isEmpty ? null : double.tryParse(angRaw);
+
+    final int filledCount = [
+      oppRaw.isNotEmpty,
+      adjRaw.isNotEmpty,
+      hypRaw.isNotEmpty,
+      angRaw.isNotEmpty,
+    ].where((filled) => filled).length;
+
+    double? a;
+    double? b;
+    double? c;
+    double? thetaRad;
+    String? message;
+    bool isError = false;
+
+    final double maxAngle = isDegrees ? 90.0 : pi / 2;
+
+    if (filledCount < 2) {
+      message = 'Enter any 2 values to solve the other 2.';
+    } else if (filledCount > 2) {
+      message = 'Please enter only 2 values (tap AC to clear).';
+      isError = true;
+    } else if ((oppRaw.isNotEmpty && oppIn == null) ||
+        (adjRaw.isNotEmpty && adjIn == null) ||
+        (hypRaw.isNotEmpty && hypIn == null) ||
+        (angRaw.isNotEmpty && angIn == null)) {
+      message = 'Please enter valid numbers.';
+      isError = true;
+    } else if ((oppIn != null && oppIn <= 0) ||
+        (adjIn != null && adjIn <= 0) ||
+        (hypIn != null && hypIn <= 0)) {
+      message = 'Side lengths must be greater than 0.';
+      isError = true;
+    } else if (angIn != null && (angIn <= 0 || angIn >= maxAngle)) {
+      message = isDegrees
+          ? 'Angle θ must be between 0° and 90°.'
+          : 'Angle θ must be between 0 and π/2 rad.';
+      isError = true;
+    } else if (oppIn != null && adjIn != null) {
+      a = oppIn;
+      b = adjIn;
+      c = sqrt(a * a + b * b);
+      thetaRad = atan2(a, b);
+    } else if (oppIn != null && hypIn != null) {
+      if (hypIn <= oppIn) {
+        message = 'Hypotenuse (c) must be greater than Opposite (a).';
+        isError = true;
+      } else {
+        a = oppIn;
+        c = hypIn;
+        b = sqrt(c * c - a * a);
+        thetaRad = asin(a / c);
+      }
+    } else if (adjIn != null && hypIn != null) {
+      if (hypIn <= adjIn) {
+        message = 'Hypotenuse (c) must be greater than Adjacent (b).';
+        isError = true;
+      } else {
+        b = adjIn;
+        c = hypIn;
+        a = sqrt(c * c - b * b);
+        thetaRad = acos(b / c);
+      }
+    } else if (oppIn != null && angIn != null) {
+      a = oppIn;
+      thetaRad = isDegrees ? angIn * pi / 180 : angIn;
+      b = a / tan(thetaRad);
+      c = a / sin(thetaRad);
+    } else if (adjIn != null && angIn != null) {
+      b = adjIn;
+      thetaRad = isDegrees ? angIn * pi / 180 : angIn;
+      a = b * tan(thetaRad);
+      c = b / cos(thetaRad);
+    } else if (hypIn != null && angIn != null) {
+      c = hypIn;
+      thetaRad = isDegrees ? angIn * pi / 180 : angIn;
+      a = c * sin(thetaRad);
+      b = c * cos(thetaRad);
     }
-    _isUpdatingConverter = false;
-    setState(() {});
+
+    return (
+      a: a,
+      b: b,
+      c: c,
+      thetaRad: thetaRad,
+      message: message,
+      isError: isError,
+    );
+  }
+
+  void _calculateTriangle() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _triangleCalculated = true);
+    final solved = _solveTriangle();
+    if (solved.a == null ||
+        solved.b == null ||
+        solved.c == null ||
+        solved.thetaRad == null) {
+      return;
+    }
+    final String oppRaw = oppController.text.trim();
+    final String adjRaw = adjController.text.trim();
+    final String hypRaw = hypController.text.trim();
+    final String angRaw = triAngleController.text.trim();
+    final List<String> parts = [];
+    if (oppRaw.isNotEmpty) parts.add('a=$oppRaw');
+    if (adjRaw.isNotEmpty) parts.add('b=$adjRaw');
+    if (hypRaw.isNotEmpty) parts.add('c=$hypRaw');
+    if (angRaw.isNotEmpty) parts.add('θ=$angRaw${isDegrees ? '°' : ' rad'}');
+    final String thetaText = isDegrees
+        ? '${_formatFixed(solved.thetaRad! * 180 / pi, 2)}°'
+        : '${_formatFixed(solved.thetaRad!, 4)} rad';
+    HistoryStore.instance.add(
+      HistoryItem(
+        mode: HistoryMode.trigonometry,
+        expression: 'Triangle(${parts.join(', ')})',
+        displayExpression: 'Triangle • ${parts.join(', ')}',
+        result: _formatFixed(solved.c!, 2),
+        displayResult:
+            'a=${_formatFixed(solved.a!, 2)} • b=${_formatFixed(solved.b!, 2)} • c=${_formatFixed(solved.c!, 2)} • θ=$thetaText',
+        isDegrees: isDegrees,
+        timestamp: DateTime.now(),
+        inputs: {
+          'tab': 1,
+          'isDegrees': isDegrees,
+          'opp': oppRaw,
+          'adj': adjRaw,
+          'hyp': hypRaw,
+          'triAngle': angRaw,
+        },
+      ),
+    );
+  }
+
+  void _calculateDegRad() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final String degRaw = degController.text.trim();
+    final String radRaw = radController.text.trim();
+    bool convertFromDeg = _lastEditedDeg;
+    if (convertFromDeg && degRaw.isEmpty && radRaw.isNotEmpty) {
+      convertFromDeg = false;
+    } else if (!convertFromDeg && radRaw.isEmpty && degRaw.isNotEmpty) {
+      convertFromDeg = true;
+    }
+
+    if (convertFromDeg) {
+      final double? deg = double.tryParse(degRaw);
+      if (deg == null) {
+        setState(() => radController.clear());
+        return;
+      }
+      final String formatted = _formatFixed(deg * pi / 180, 4);
+      setState(() {
+        _lastEditedDeg = true;
+        radController.text = formatted;
+      });
+      HistoryStore.instance.add(
+        HistoryItem(
+          mode: HistoryMode.trigonometry,
+          expression: '$degRaw° → rad',
+          displayExpression: 'Deg → Rad • $degRaw°',
+          result: formatted,
+          displayResult: '$formatted rad',
+          isDegrees: true,
+          timestamp: DateTime.now(),
+          inputs: {
+            'tab': 2,
+            'lastEditedDeg': true,
+            'deg': degRaw,
+            'rad': formatted,
+          },
+        ),
+      );
+    } else {
+      final double? rad = double.tryParse(radRaw);
+      if (rad == null) {
+        setState(() => degController.clear());
+        return;
+      }
+      final String formatted = _formatFixed(rad * 180 / pi, 4);
+      setState(() {
+        _lastEditedDeg = false;
+        degController.text = formatted;
+      });
+      HistoryStore.instance.add(
+        HistoryItem(
+          mode: HistoryMode.trigonometry,
+          expression: '$radRaw rad → °',
+          displayExpression: 'Rad → Deg • $radRaw rad',
+          result: formatted,
+          displayResult: '$formatted°',
+          isDegrees: false,
+          timestamp: DateTime.now(),
+          inputs: {
+            'tab': 2,
+            'lastEditedDeg': false,
+            'deg': formatted,
+            'rad': radRaw,
+          },
+        ),
+      );
+    }
   }
 
   Widget _buildAnglePill({
@@ -308,7 +575,8 @@ class _TrigoScreenState extends State<TrigoScreen> {
     required Color mint,
     required Color violet,
   }) {
-    final double? inputValue = double.tryParse(angleController.text.trim());
+    final double? inputValue =
+        _functionsCalculated ? double.tryParse(angleController.text.trim()) : null;
 
     String sinText = '—';
     String cosText = '—';
@@ -417,7 +685,10 @@ class _TrigoScreenState extends State<TrigoScreen> {
                         isDark: isDark,
                         onTap: () {
                           if (!isDegrees) return;
-                          setState(() => isDegrees = false);
+                          setState(() {
+                            isDegrees = false;
+                            _functionsCalculated = false;
+                          });
                         },
                       ),
                       const SizedBox(width: 6),
@@ -427,7 +698,10 @@ class _TrigoScreenState extends State<TrigoScreen> {
                         isDark: isDark,
                         onTap: () {
                           if (isDegrees) return;
-                          setState(() => isDegrees = true);
+                          setState(() {
+                            isDegrees = true;
+                            _functionsCalculated = false;
+                          });
                         },
                       ),
                     ],
@@ -444,6 +718,11 @@ class _TrigoScreenState extends State<TrigoScreen> {
                       fillColor: inputBg,
                       textColor: primaryText,
                       hintColor: mutedText,
+                      onChanged: (_) {
+                        if (_functionsCalculated) {
+                          setState(() => _functionsCalculated = false);
+                        }
+                      },
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -453,7 +732,10 @@ class _TrigoScreenState extends State<TrigoScreen> {
                     child: ElevatedButton(
                       onPressed: () {
                         FocusManager.instance.primaryFocus?.unfocus();
-                        setState(() => angleController.clear());
+                        setState(() {
+                          angleController.clear();
+                          _functionsCalculated = false;
+                        });
                       },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: clearBtnBg,
@@ -487,10 +769,7 @@ class _TrigoScreenState extends State<TrigoScreen> {
                       ),
                       child: InkWell(
                         customBorder: const CircleBorder(),
-                        onTap: () {
-                          FocusManager.instance.primaryFocus?.unfocus();
-                          setState(() {});
-                        },
+                        onTap: _calculateFunctions,
                         child: const Center(
                           child: Text(
                             '=',
@@ -544,94 +823,31 @@ class _TrigoScreenState extends State<TrigoScreen> {
     required Color mint,
     required Color violet,
   }) {
-    final String oppRaw = oppController.text.trim();
-    final String adjRaw = adjController.text.trim();
-    final String hypRaw = hypController.text.trim();
-    final String angRaw = triAngleController.text.trim();
-
-    final double? oppIn = oppRaw.isEmpty ? null : double.tryParse(oppRaw);
-    final double? adjIn = adjRaw.isEmpty ? null : double.tryParse(adjRaw);
-    final double? hypIn = hypRaw.isEmpty ? null : double.tryParse(hypRaw);
-    final double? angIn = angRaw.isEmpty ? null : double.tryParse(angRaw);
-
     final int filledCount = [
-      oppRaw.isNotEmpty,
-      adjRaw.isNotEmpty,
-      hypRaw.isNotEmpty,
-      angRaw.isNotEmpty,
+      oppController.text.trim().isNotEmpty,
+      adjController.text.trim().isNotEmpty,
+      hypController.text.trim().isNotEmpty,
+      triAngleController.text.trim().isNotEmpty,
     ].where((filled) => filled).length;
 
-    double? a;
-    double? b;
-    double? c;
-    double? thetaRad;
-    String? message;
-    bool isError = false;
-
-    final double maxAngle = isDegrees ? 90.0 : pi / 2;
-
-    if (filledCount < 2) {
-      message = 'Enter any 2 values to solve the other 2.';
-    } else if (filledCount > 2) {
-      message = 'Please enter only 2 values (tap AC to clear).';
-      isError = true;
-    } else if ((oppRaw.isNotEmpty && oppIn == null) ||
-        (adjRaw.isNotEmpty && adjIn == null) ||
-        (hypRaw.isNotEmpty && hypIn == null) ||
-        (angRaw.isNotEmpty && angIn == null)) {
-      message = 'Please enter valid numbers.';
-      isError = true;
-    } else if ((oppIn != null && oppIn <= 0) ||
-        (adjIn != null && adjIn <= 0) ||
-        (hypIn != null && hypIn <= 0)) {
-      message = 'Side lengths must be greater than 0.';
-      isError = true;
-    } else if (angIn != null && (angIn <= 0 || angIn >= maxAngle)) {
-      message = isDegrees
-          ? 'Angle θ must be between 0° and 90°.'
-          : 'Angle θ must be between 0 and π/2 rad.';
-      isError = true;
-    } else if (oppIn != null && adjIn != null) {
-      a = oppIn;
-      b = adjIn;
-      c = sqrt(a * a + b * b);
-      thetaRad = atan2(a, b);
-    } else if (oppIn != null && hypIn != null) {
-      if (hypIn <= oppIn) {
-        message = 'Hypotenuse (c) must be greater than Opposite (a).';
-        isError = true;
-      } else {
-        a = oppIn;
-        c = hypIn;
-        b = sqrt(c * c - a * a);
-        thetaRad = asin(a / c);
-      }
-    } else if (adjIn != null && hypIn != null) {
-      if (hypIn <= adjIn) {
-        message = 'Hypotenuse (c) must be greater than Adjacent (b).';
-        isError = true;
-      } else {
-        b = adjIn;
-        c = hypIn;
-        a = sqrt(c * c - b * b);
-        thetaRad = acos(b / c);
-      }
-    } else if (oppIn != null && angIn != null) {
-      a = oppIn;
-      thetaRad = isDegrees ? angIn * pi / 180 : angIn;
-      b = a / tan(thetaRad);
-      c = a / sin(thetaRad);
-    } else if (adjIn != null && angIn != null) {
-      b = adjIn;
-      thetaRad = isDegrees ? angIn * pi / 180 : angIn;
-      a = b * tan(thetaRad);
-      c = b / cos(thetaRad);
-    } else if (hypIn != null && angIn != null) {
-      c = hypIn;
-      thetaRad = isDegrees ? angIn * pi / 180 : angIn;
-      a = c * sin(thetaRad);
-      b = c * cos(thetaRad);
-    }
+    final solved = _triangleCalculated
+        ? _solveTriangle()
+        : (
+            a: null,
+            b: null,
+            c: null,
+            thetaRad: null,
+            message: filledCount < 2
+                ? 'Enter any 2 values and tap Calculate.'
+                : 'Tap Calculate to solve the remaining 2 values.',
+            isError: false,
+          );
+    final double? a = solved.a;
+    final double? b = solved.b;
+    final double? c = solved.c;
+    final double? thetaRad = solved.thetaRad;
+    final String? message = solved.message;
+    final bool isError = solved.isError;
 
     final String aText = a != null ? _formatFixed(a, 2) : '—';
     final String bText = b != null ? _formatFixed(b, 2) : '—';
@@ -678,6 +894,7 @@ class _TrigoScreenState extends State<TrigoScreen> {
               textColor: primaryText,
               hintColor: mutedText,
               enabled: isEnabled,
+              onChanged: (_) => setState(() => _triangleCalculated = false),
             ),
           ],
         ),
@@ -741,7 +958,10 @@ class _TrigoScreenState extends State<TrigoScreen> {
                     isDark: isDark,
                     onTap: () {
                       if (!isDegrees) return;
-                      setState(() => isDegrees = false);
+                      setState(() {
+                        isDegrees = false;
+                        _triangleCalculated = false;
+                      });
                     },
                   ),
                   const SizedBox(width: 6),
@@ -751,7 +971,10 @@ class _TrigoScreenState extends State<TrigoScreen> {
                     isDark: isDark,
                     onTap: () {
                       if (isDegrees) return;
-                      setState(() => isDegrees = true);
+                      setState(() {
+                        isDegrees = true;
+                        _triangleCalculated = false;
+                      });
                     },
                   ),
                 ],
@@ -777,6 +1000,8 @@ class _TrigoScreenState extends State<TrigoScreen> {
                 ],
               ),
               const SizedBox(height: 14),
+              CalculateButton(onPressed: _calculateTriangle),
+              const SizedBox(height: 10),
               SizedBox(
                 width: double.infinity,
                 height: 46,
@@ -788,6 +1013,7 @@ class _TrigoScreenState extends State<TrigoScreen> {
                       adjController.clear();
                       hypController.clear();
                       triAngleController.clear();
+                      _triangleCalculated = false;
                     });
                   },
                   label: const Text(
@@ -972,6 +1198,8 @@ class _TrigoScreenState extends State<TrigoScreen> {
             onChanged: _onRadChanged,
           ),
           const SizedBox(height: 16),
+          CalculateButton(onPressed: _calculateDegRad),
+          const SizedBox(height: 10),
           SizedBox(
             width: double.infinity,
             height: 46,
@@ -981,6 +1209,7 @@ class _TrigoScreenState extends State<TrigoScreen> {
                 setState(() {
                   degController.clear();
                   radController.clear();
+                  _lastEditedDeg = true;
                 });
               },
               label: const Text(
@@ -1041,6 +1270,7 @@ class _TrigoScreenState extends State<TrigoScreen> {
       drawer: const AppDrawer(
         currentRoute: AppDrawer.trigonometryRoute,
       ),
+      bottomNavigationBar: const BottomBannerAd(),
       body: SafeArea(
         child: SingleChildScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -1082,14 +1312,15 @@ class _TrigoScreenState extends State<TrigoScreen> {
                     ),
                   ),
                   _buildCircleIconButton(
-                    icon: isDark
-                        ? Icons.wb_sunny_outlined
-                        : Icons.dark_mode_outlined,
+                    icon: Icons.history,
                     bgColor: headerBtnBg,
                     borderColor: borderColor,
                     iconColor: primaryText,
-                    tooltip: 'Toggle theme',
-                    onTap: widget.toggleTheme,
+                    tooltip: 'History',
+                    onTap: () => Navigator.pushNamed(
+                      context,
+                      AppDrawer.historyRoute,
+                    ),
                   ),
                 ],
               ),

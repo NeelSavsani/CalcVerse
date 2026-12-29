@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../utils/calculator_logic.dart';
+import '../utils/history_item.dart';
+import '../utils/history_store.dart';
 import '../widgets/app_drawer.dart';
 import '../widgets/calc_button.dart';
-import 'history_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final bool isDark;
@@ -58,8 +59,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool isModeMenuOpen = false;
   bool isScientific = false;
   bool isDegrees = true;
-
-  final List<String> history = [];
+  bool _didRestoreHistory = false;
 
   static const List<Map<String, dynamic>> _modeItems = [
     {
@@ -74,10 +74,23 @@ class _HomeScreenState extends State<HomeScreen> {
     },
   ];
 
-  void clearHistory() {
-    setState(() {
-      history.clear();
-    });
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_didRestoreHistory) {
+      return;
+    }
+    _didRestoreHistory = true;
+    final Object? args = ModalRoute.of(context)?.settings.arguments;
+    if (args is HistoryItem &&
+        (args.mode == HistoryMode.basic ||
+            args.mode == HistoryMode.scientific)) {
+      isScientific = args.mode == HistoryMode.scientific;
+      isDegrees = args.isDegrees;
+      expression = args.expression;
+      result = args.result;
+      isResultFinal = true;
+    }
   }
 
   bool isOperator(String value) {
@@ -251,15 +264,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void openHistoryScreen() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => HistoryScreen(
-          history: history,
-          onClearHistory: clearHistory,
-        ),
-      ),
-    );
+    Navigator.pushNamed(context, AppDrawer.historyRoute);
   }
 
   void handleSmartParenthesis() {
@@ -452,8 +457,18 @@ class _HomeScreenState extends State<HomeScreen> {
           result = formatResult(calculate(prepared, isDegrees: isDegrees));
           isResultFinal = true;
           if (result != 'Error') {
-            history.add(
-              '${formatDisplayExpression(prepared)} = ${formatWithCommas(result)}',
+            HistoryStore.instance.add(
+              HistoryItem(
+                mode: isScientific
+                    ? HistoryMode.scientific
+                    : HistoryMode.basic,
+                expression: prepared,
+                displayExpression: formatDisplayExpression(prepared),
+                result: result,
+                displayResult: formatWithCommas(result),
+                isDegrees: isDegrees,
+                timestamp: DateTime.now(),
+              ),
             );
           }
         }
@@ -741,17 +756,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     iconColor: primaryText,
                     tooltip: 'History',
                     onTap: openHistoryScreen,
-                  ),
-                  const SizedBox(width: 8),
-                  _buildCircleIconButton(
-                    icon: isDark
-                        ? Icons.wb_sunny_outlined
-                        : Icons.dark_mode_outlined,
-                    bgColor: headerBtnBg,
-                    borderColor: headerBtnBorder,
-                    iconColor: primaryText,
-                    tooltip: 'Toggle theme',
-                    onTap: widget.toggleTheme,
                   ),
                 ],
               ),

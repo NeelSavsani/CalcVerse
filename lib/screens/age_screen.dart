@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../utils/history_item.dart';
+import '../utils/history_store.dart';
 import '../widgets/app_drawer.dart';
+import '../widgets/bottom_banner_ad.dart';
+import '../widgets/calculate_button.dart';
 
 class AgeScreen extends StatefulWidget {
   final bool isDark;
@@ -46,6 +50,32 @@ class _AgeScreenState extends State<AgeScreen> {
 
   DateTime? dob;
   DateTime asOfDate = _dateOnly(DateTime.now());
+  bool _hasCalculated = false;
+  bool _didRestoreHistory = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_didRestoreHistory) {
+      return;
+    }
+    _didRestoreHistory = true;
+    final Object? args = ModalRoute.of(context)?.settings.arguments;
+    if (args is HistoryItem && args.mode == HistoryMode.age) {
+      final Map<String, dynamic> inputs = args.inputs;
+      final String? dobStr = inputs['dob'] as String?;
+      final String? asOfStr = inputs['asOfDate'] as String?;
+      if (dobStr != null) {
+        final DateTime? parsed = DateTime.tryParse(dobStr);
+        if (parsed != null) dob = _dateOnly(parsed);
+      }
+      if (asOfStr != null) {
+        final DateTime? parsed = DateTime.tryParse(asOfStr);
+        if (parsed != null) asOfDate = _dateOnly(parsed);
+      }
+      _hasCalculated = _computeAge() != null;
+    }
+  }
 
   static DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
@@ -106,6 +136,7 @@ class _AgeScreenState extends State<AgeScreen> {
         } else {
           asOfDate = _dateOnly(picked);
         }
+        _hasCalculated = false;
       });
     }
   }
@@ -114,7 +145,35 @@ class _AgeScreenState extends State<AgeScreen> {
     setState(() {
       dob = null;
       asOfDate = _dateOnly(DateTime.now());
+      _hasCalculated = false;
     });
+  }
+
+  void _calculateAndSave() {
+    setState(() => _hasCalculated = true);
+    final data = _computeAge();
+    if (data == null || dob == null) {
+      return;
+    }
+    final String dobText = _formatDate(dob!);
+    final String asOfText = _formatDate(asOfDate);
+    final String ageText =
+        '${data.years}y ${data.months}m ${data.days}d';
+    HistoryStore.instance.add(
+      HistoryItem(
+        mode: HistoryMode.age,
+        expression: 'DOB $dobText • As of $asOfText',
+        displayExpression: 'DOB $dobText • As of $asOfText',
+        result: ageText,
+        displayResult:
+            '${data.years} Years, ${data.months} Months, ${data.days} Days',
+        timestamp: DateTime.now(),
+        inputs: {
+          'dob': dob!.toIso8601String(),
+          'asOfDate': asOfDate.toIso8601String(),
+        },
+      ),
+    );
   }
 
   ({
@@ -427,8 +486,9 @@ class _AgeScreenState extends State<AgeScreen> {
     final Color clearBtnText =
         isDark ? const Color(0xFFFB7185) : const Color(0xFFDC2626);
 
-    final bool isInvalidRange = dob != null && asOfDate.isBefore(dob!);
-    final data = _computeAge();
+    final bool isInvalidRange =
+        _hasCalculated && dob != null && asOfDate.isBefore(dob!);
+    final data = _hasCalculated ? _computeAge() : null;
 
     final String nextBdaySubtitle = data != null
         ? '${_weekdays[data.nextBirthday.weekday - 1]}, '
@@ -449,6 +509,7 @@ class _AgeScreenState extends State<AgeScreen> {
       drawer: const AppDrawer(
         currentRoute: AppDrawer.ageRoute,
       ),
+      bottomNavigationBar: const BottomBannerAd(),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
@@ -489,14 +550,15 @@ class _AgeScreenState extends State<AgeScreen> {
                     ),
                   ),
                   _buildCircleIconButton(
-                    icon: isDark
-                        ? Icons.wb_sunny_outlined
-                        : Icons.dark_mode_outlined,
+                    icon: Icons.history,
                     bgColor: headerBtnBg,
                     borderColor: borderColor,
                     iconColor: primaryText,
-                    tooltip: 'Toggle theme',
-                    onTap: widget.toggleTheme,
+                    tooltip: 'History',
+                    onTap: () => Navigator.pushNamed(
+                      context,
+                      AppDrawer.historyRoute,
+                    ),
                   ),
                 ],
               ),
@@ -534,6 +596,8 @@ class _AgeScreenState extends State<AgeScreen> {
                       ],
                     ),
                     const SizedBox(height: 14),
+                    CalculateButton(onPressed: _calculateAndSave),
+                    const SizedBox(height: 10),
                     SizedBox(
                       height: 46,
                       child: ElevatedButton(

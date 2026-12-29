@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../utils/history_item.dart';
+import '../utils/history_store.dart';
 import '../widgets/app_drawer.dart';
+import '../widgets/bottom_banner_ad.dart';
+import '../widgets/calculate_button.dart';
 
 class GstScreen extends StatefulWidget {
   final bool isDark;
@@ -24,6 +28,26 @@ class _GstScreenState extends State<GstScreen> {
 
   bool isAddMode = true;
   double selectedRate = 18;
+  bool _hasCalculated = false;
+  bool _didRestoreHistory = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_didRestoreHistory) {
+      return;
+    }
+    _didRestoreHistory = true;
+    final Object? args = ModalRoute.of(context)?.settings.arguments;
+    if (args is HistoryItem && args.mode == HistoryMode.gst) {
+      final Map<String, dynamic> inputs = args.inputs;
+      amountController.text = inputs['amount'] as String? ?? '';
+      isAddMode = (inputs['isAddMode'] as bool?) ?? true;
+      selectedRate = (inputs['rate'] as num?)?.toDouble() ?? 18;
+      final double? amt = double.tryParse(amountController.text.trim());
+      _hasCalculated = amt != null && amt > 0 && amt.isFinite;
+    }
+  }
 
   @override
   void dispose() {
@@ -37,7 +61,43 @@ class _GstScreenState extends State<GstScreen> {
       amountController.clear();
       isAddMode = true;
       selectedRate = 18;
+      _hasCalculated = false;
     });
+  }
+
+  void _calculateAndSave() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final double? amount = double.tryParse(amountController.text.trim());
+    final bool valid = amount != null && amount > 0 && amount.isFinite;
+    setState(() => _hasCalculated = valid);
+    if (!valid) {
+      return;
+    }
+    final double finalAmt = isAddMode
+        ? amount + (amount * selectedRate / 100)
+        : amount;
+    final double originalAmt = isAddMode
+        ? amount
+        : (amount * 100) / (100 + selectedRate);
+    final double gstAmt = finalAmt - originalAmt;
+    final String modeText = isAddMode ? 'Add GST' : 'Remove GST';
+    final String rateText = _formatRate(selectedRate);
+    HistoryStore.instance.add(
+      HistoryItem(
+        mode: HistoryMode.gst,
+        expression: '$modeText • ${_formatInr(amount)} @ $rateText',
+        displayExpression: '$modeText • ${_formatInr(amount)} @ $rateText',
+        result: _formatInr(finalAmt),
+        displayResult:
+            '${_formatInr(finalAmt)} (GST ${_formatInr(gstAmt)})',
+        timestamp: DateTime.now(),
+        inputs: {
+          'amount': amountController.text.trim(),
+          'isAddMode': isAddMode,
+          'rate': selectedRate,
+        },
+      ),
+    );
   }
 
   String _formatRate(double rate) {
@@ -240,7 +300,8 @@ class _GstScreenState extends State<GstScreen> {
     final Color clearBtnText =
         isDark ? const Color(0xFFFB7185) : const Color(0xFFDC2626);
 
-    final double? amount = double.tryParse(amountController.text.trim());
+    final double? amount =
+        _hasCalculated ? double.tryParse(amountController.text.trim()) : null;
     final bool hasValidAmount = amount != null && amount > 0 && amount.isFinite;
 
     double originalAmt = 0;
@@ -268,6 +329,7 @@ class _GstScreenState extends State<GstScreen> {
       drawer: const AppDrawer(
         currentRoute: AppDrawer.gstRoute,
       ),
+      bottomNavigationBar: const BottomBannerAd(),
       body: SafeArea(
         child: SingleChildScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -309,14 +371,15 @@ class _GstScreenState extends State<GstScreen> {
                     ),
                   ),
                   _buildCircleIconButton(
-                    icon: isDark
-                        ? Icons.wb_sunny_outlined
-                        : Icons.dark_mode_outlined,
+                    icon: Icons.history,
                     bgColor: headerBtnBg,
                     borderColor: borderColor,
                     iconColor: primaryText,
-                    tooltip: 'Toggle theme',
-                    onTap: widget.toggleTheme,
+                    tooltip: 'History',
+                    onTap: () => Navigator.pushNamed(
+                      context,
+                      AppDrawer.historyRoute,
+                    ),
                   ),
                 ],
               ),
@@ -366,7 +429,11 @@ class _GstScreenState extends State<GstScreen> {
                             vertical: 14,
                           ),
                         ),
-                        onChanged: (_) => setState(() {}),
+                        onChanged: (_) {
+                          if (_hasCalculated) {
+                            setState(() => _hasCalculated = false);
+                          }
+                        },
                       ),
                     ),
 
@@ -389,7 +456,10 @@ class _GstScreenState extends State<GstScreen> {
                             mutedText: mutedText,
                             onTap: () {
                               if (!isAddMode) {
-                                setState(() => isAddMode = true);
+                                setState(() {
+                                  isAddMode = true;
+                                  _hasCalculated = false;
+                                });
                               }
                             },
                           ),
@@ -400,7 +470,10 @@ class _GstScreenState extends State<GstScreen> {
                             mutedText: mutedText,
                             onTap: () {
                               if (isAddMode) {
-                                setState(() => isAddMode = false);
+                                setState(() {
+                                  isAddMode = false;
+                                  _hasCalculated = false;
+                                });
                               }
                             },
                           ),
@@ -438,8 +511,10 @@ class _GstScreenState extends State<GstScreen> {
                               ),
                               child: InkWell(
                                 customBorder: const StadiumBorder(),
-                                onTap: () =>
-                                    setState(() => selectedRate = _rates[i]),
+                                onTap: () => setState(() {
+                                  selectedRate = _rates[i];
+                                  _hasCalculated = false;
+                                }),
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(
                                     vertical: 10,
@@ -465,6 +540,10 @@ class _GstScreenState extends State<GstScreen> {
                     ),
 
                     const SizedBox(height: 14),
+
+                    CalculateButton(onPressed: _calculateAndSave),
+
+                    const SizedBox(height: 10),
 
                     SizedBox(
                       height: 46,

@@ -30,6 +30,10 @@ dependencies:
   animated_toggle_switch: ^0.8.3
   url_launcher: ^6.3.3
   share_plus: ^13.3.1
+  shared_preferences: ^2.5.6
+  google_mobile_ads: ^9.3.0
+  connectivity_plus: ^7.3.1
+  shimmer: ^4.0.0
 
 dev_dependencies:
   flutter_test:

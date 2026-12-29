@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/bottom_banner_ad.dart';
+
 class ThemeScreen extends StatefulWidget {
   final ThemeMode initialMode;
   final ValueChanged<ThemeMode> onThemeModeChanged;
@@ -79,6 +81,7 @@ class _ThemeScreenState extends State<ThemeScreen> {
 
     return Scaffold(
       backgroundColor: bgColor,
+      bottomNavigationBar: const BottomBannerAd(),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),

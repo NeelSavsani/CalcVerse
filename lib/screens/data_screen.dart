@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../utils/history_item.dart';
+import '../utils/history_store.dart';
 import '../widgets/app_drawer.dart';
+import '../widgets/bottom_banner_ad.dart';
+import '../widgets/calculate_button.dart';
 
 enum _DataUnit {
   bit('bit', 1.0),
@@ -38,6 +42,38 @@ class _DataScreenState extends State<DataScreen> {
   _DataUnit toUnit = _DataUnit.mb;
   bool isFromMenuOpen = false;
   bool isToMenuOpen = false;
+  bool _hasCalculated = false;
+  bool _didRestoreHistory = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_didRestoreHistory) {
+      return;
+    }
+    _didRestoreHistory = true;
+    final Object? args = ModalRoute.of(context)?.settings.arguments;
+    if (args is HistoryItem && args.mode == HistoryMode.data) {
+      final Map<String, dynamic> inputs = args.inputs;
+      valueController.text = inputs['value'] as String? ?? '';
+      final String? fromName = inputs['from'] as String?;
+      final String? toName = inputs['to'] as String?;
+      if (fromName != null) {
+        fromUnit = _DataUnit.values.firstWhere(
+          (u) => u.name == fromName,
+          orElse: () => _DataUnit.gb,
+        );
+      }
+      if (toName != null) {
+        toUnit = _DataUnit.values.firstWhere(
+          (u) => u.name == toName,
+          orElse: () => _DataUnit.mb,
+        );
+      }
+      final double? val = double.tryParse(valueController.text.trim());
+      _hasCalculated = val != null && val >= 0 && val.isFinite;
+    }
+  }
 
   @override
   void dispose() {
@@ -51,6 +87,7 @@ class _DataScreenState extends State<DataScreen> {
       valueController.clear();
       fromUnit = _DataUnit.gb;
       toUnit = _DataUnit.mb;
+      _hasCalculated = false;
     });
   }
 
@@ -60,7 +97,36 @@ class _DataScreenState extends State<DataScreen> {
       final _DataUnit temp = fromUnit;
       fromUnit = toUnit;
       toUnit = temp;
+      _hasCalculated = false;
     });
+  }
+
+  void _calculateAndSave() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final String raw = valueController.text.trim();
+    final double? inputVal = double.tryParse(raw);
+    final bool valid = inputVal != null && inputVal >= 0 && inputVal.isFinite;
+    setState(() => _hasCalculated = valid);
+    if (!valid) {
+      return;
+    }
+    final double converted = (inputVal * fromUnit.bits) / toUnit.bits;
+    final String convertedText = _formatValue(converted);
+    HistoryStore.instance.add(
+      HistoryItem(
+        mode: HistoryMode.data,
+        expression: '$raw ${fromUnit.symbol} → ${toUnit.symbol}',
+        displayExpression: '$raw ${fromUnit.symbol} → ${toUnit.symbol}',
+        result: convertedText,
+        displayResult: '$convertedText ${toUnit.symbol}',
+        timestamp: DateTime.now(),
+        inputs: {
+          'value': raw,
+          'from': fromUnit.name,
+          'to': toUnit.name,
+        },
+      ),
+    );
   }
 
   String _addCommas(String intPart) {
@@ -300,7 +366,8 @@ class _DataScreenState extends State<DataScreen> {
     final Color clearBtnText =
         isDark ? const Color(0xFFFB7185) : const Color(0xFFDC2626);
 
-    final double? inputVal = double.tryParse(valueController.text.trim());
+    final double? inputVal =
+        _hasCalculated ? double.tryParse(valueController.text.trim()) : null;
     final bool hasValidInput =
         inputVal != null && inputVal >= 0 && inputVal.isFinite;
     final double totalBits = hasValidInput ? inputVal * fromUnit.bits : 0;
@@ -314,6 +381,7 @@ class _DataScreenState extends State<DataScreen> {
       drawer: const AppDrawer(
         currentRoute: AppDrawer.dataRoute,
       ),
+      bottomNavigationBar: const BottomBannerAd(),
       body: SafeArea(
         child: SingleChildScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -355,14 +423,15 @@ class _DataScreenState extends State<DataScreen> {
                     ),
                   ),
                   _buildCircleIconButton(
-                    icon: isDark
-                        ? Icons.wb_sunny_outlined
-                        : Icons.dark_mode_outlined,
+                    icon: Icons.history,
                     bgColor: headerBtnBg,
                     borderColor: borderColor,
                     iconColor: primaryText,
-                    tooltip: 'Toggle theme',
-                    onTap: widget.toggleTheme,
+                    tooltip: 'History',
+                    onTap: () => Navigator.pushNamed(
+                      context,
+                      AppDrawer.historyRoute,
+                    ),
                   ),
                 ],
               ),
@@ -416,7 +485,11 @@ class _DataScreenState extends State<DataScreen> {
                                   vertical: 14,
                                 ),
                               ),
-                              onChanged: (_) => setState(() {}),
+                              onChanged: (_) {
+                                if (_hasCalculated) {
+                                  setState(() => _hasCalculated = false);
+                                }
+                              },
                             ),
                           ),
                         ),
@@ -433,6 +506,7 @@ class _DataScreenState extends State<DataScreen> {
                             setState(() {
                               isFromMenuOpen = false;
                               fromUnit = unit;
+                              _hasCalculated = false;
                             });
                           },
                           isDark: isDark,
@@ -525,6 +599,7 @@ class _DataScreenState extends State<DataScreen> {
                               setState(() {
                                 isToMenuOpen = false;
                                 toUnit = unit;
+                                _hasCalculated = false;
                               });
                             },
                             isDark: isDark,
@@ -542,6 +617,10 @@ class _DataScreenState extends State<DataScreen> {
                     ),
 
                     const SizedBox(height: 14),
+
+                    CalculateButton(onPressed: _calculateAndSave),
+
+                    const SizedBox(height: 10),
 
                     SizedBox(
                       height: 46,

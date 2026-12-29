@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../utils/history_item.dart';
+import '../utils/history_store.dart';
 import '../widgets/app_drawer.dart';
+import '../widgets/bottom_banner_ad.dart';
+import '../widgets/calculate_button.dart';
 
 class TemperatureScreen extends StatefulWidget {
   final bool isDark;
@@ -23,7 +27,25 @@ class _TemperatureScreenState extends State<TemperatureScreen> {
   final TextEditingController fahrenheitController = TextEditingController();
   final TextEditingController kelvinController = TextEditingController();
 
-  bool _isUpdating = false;
+  String _lastEdited = 'c';
+  bool _didRestoreHistory = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_didRestoreHistory) {
+      return;
+    }
+    _didRestoreHistory = true;
+    final Object? args = ModalRoute.of(context)?.settings.arguments;
+    if (args is HistoryItem && args.mode == HistoryMode.temperature) {
+      final Map<String, dynamic> inputs = args.inputs;
+      celsiusController.text = inputs['c'] as String? ?? '';
+      fahrenheitController.text = inputs['f'] as String? ?? '';
+      kelvinController.text = inputs['k'] as String? ?? '';
+      _lastEdited = inputs['lastEdited'] as String? ?? 'c';
+    }
+  }
 
   @override
   void dispose() {
@@ -51,80 +73,94 @@ class _TemperatureScreenState extends State<TemperatureScreen> {
 
   void _clearAll() {
     FocusManager.instance.primaryFocus?.unfocus();
-    _isUpdating = true;
     celsiusController.clear();
     fahrenheitController.clear();
     kelvinController.clear();
-    _isUpdating = false;
+    _lastEdited = 'c';
     setState(() {});
   }
 
   void _onCelsiusChanged(String text) {
-    if (_isUpdating) {
-      return;
-    }
-    final String trimmed = text.trim();
-    if (trimmed.isEmpty) {
-      _isUpdating = true;
-      fahrenheitController.clear();
-      kelvinController.clear();
-      _isUpdating = false;
-      return;
-    }
-    final double? c = double.tryParse(trimmed);
-    if (c == null) {
-      return;
-    }
-    _isUpdating = true;
-    fahrenheitController.text = _formatValue((c * 9 / 5) + 32);
-    kelvinController.text = _formatValue(c + 273.15);
-    _isUpdating = false;
+    _lastEdited = 'c';
   }
 
   void _onFahrenheitChanged(String text) {
-    if (_isUpdating) {
-      return;
-    }
-    final String trimmed = text.trim();
-    if (trimmed.isEmpty) {
-      _isUpdating = true;
-      celsiusController.clear();
-      kelvinController.clear();
-      _isUpdating = false;
-      return;
-    }
-    final double? f = double.tryParse(trimmed);
-    if (f == null) {
-      return;
-    }
-    final double c = (f - 32) * 5 / 9;
-    _isUpdating = true;
-    celsiusController.text = _formatValue(c);
-    kelvinController.text = _formatValue(c + 273.15);
-    _isUpdating = false;
+    _lastEdited = 'f';
   }
 
   void _onKelvinChanged(String text) {
-    if (_isUpdating) {
+    _lastEdited = 'k';
+  }
+
+  void _calculateAndSave() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    String source = _lastEdited;
+    String rawFor(String key) => switch (key) {
+          'f' => fahrenheitController.text.trim(),
+          'k' => kelvinController.text.trim(),
+          _ => celsiusController.text.trim(),
+        };
+
+    if (rawFor(source).isEmpty) {
+      for (final candidate in ['c', 'f', 'k']) {
+        if (rawFor(candidate).isNotEmpty) {
+          source = candidate;
+          break;
+        }
+      }
+    }
+
+    final double? val = double.tryParse(rawFor(source));
+    if (val == null || !val.isFinite) {
       return;
     }
-    final String trimmed = text.trim();
-    if (trimmed.isEmpty) {
-      _isUpdating = true;
-      celsiusController.clear();
-      fahrenheitController.clear();
-      _isUpdating = false;
-      return;
-    }
-    final double? k = double.tryParse(trimmed);
-    if (k == null) {
-      return;
-    }
-    final double c = k - 273.15;
-    _isUpdating = true;
-    celsiusController.text = _formatValue(c);
-    fahrenheitController.text = _formatValue((c * 9 / 5) + 32);
-    _isUpdating = false;
+
+    final double c = switch (source) {
+      'f' => (val - 32) * 5 / 9,
+      'k' => val - 273.15,
+      _ => val,
+    };
+    final double f = (c * 9 / 5) + 32;
+    final double k = c + 273.15;
+
+    final String cText = source == 'c' ? rawFor('c') : _formatValue(c);
+    final String fText = source == 'f' ? rawFor('f') : _formatValue(f);
+    final String kText = source == 'k' ? rawFor('k') : _formatValue(k);
+
+    setState(() {
+      _lastEdited = source;
+      celsiusController.text = cText;
+      fahrenheitController.text = fText;
+      kelvinController.text = kText;
+    });
+
+    final String expr = switch (source) {
+      'f' => '$fText °F',
+      'k' => '$kText K',
+      _ => '$cText °C',
+    };
+    final String res = switch (source) {
+      'f' => '$cText °C • $kText K',
+      'k' => '$cText °C • $fText °F',
+      _ => '$fText °F • $kText K',
+    };
+
+    HistoryStore.instance.add(
+      HistoryItem(
+        mode: HistoryMode.temperature,
+        expression: expr,
+        displayExpression: expr,
+        result: res,
+        displayResult: res,
+        timestamp: DateTime.now(),
+        inputs: {
+          'c': cText,
+          'f': fText,
+          'k': kText,
+          'lastEdited': source,
+        },
+      ),
+    );
   }
 
   Widget _buildCircleIconButton({
@@ -294,6 +330,7 @@ class _TemperatureScreenState extends State<TemperatureScreen> {
       drawer: const AppDrawer(
         currentRoute: AppDrawer.temperatureRoute,
       ),
+      bottomNavigationBar: const BottomBannerAd(),
       body: SafeArea(
         child: SingleChildScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -335,14 +372,15 @@ class _TemperatureScreenState extends State<TemperatureScreen> {
                     ),
                   ),
                   _buildCircleIconButton(
-                    icon: isDark
-                        ? Icons.wb_sunny_outlined
-                        : Icons.dark_mode_outlined,
+                    icon: Icons.history,
                     bgColor: headerBtnBg,
                     borderColor: borderColor,
                     iconColor: primaryText,
-                    tooltip: 'Toggle theme',
-                    onTap: widget.toggleTheme,
+                    tooltip: 'History',
+                    onTap: () => Navigator.pushNamed(
+                      context,
+                      AppDrawer.historyRoute,
+                    ),
                   ),
                 ],
               ),
@@ -396,6 +434,10 @@ class _TemperatureScreenState extends State<TemperatureScreen> {
               ),
 
               const SizedBox(height: 14),
+
+              CalculateButton(onPressed: _calculateAndSave),
+
+              const SizedBox(height: 10),
 
               SizedBox(
                 height: 46,

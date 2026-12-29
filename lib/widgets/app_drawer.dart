@@ -13,6 +13,7 @@ class AppDrawer extends StatelessWidget {
   static const String ageRoute = '/age';
   static const String bmiRoute = '/bmi';
   static const String settingsRoute = '/settings';
+  static const String historyRoute = '/history';
 
   final String currentRoute;
 

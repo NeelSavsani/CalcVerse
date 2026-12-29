@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../widgets/bottom_banner_ad.dart';
+
 class MoreAppsScreen extends StatelessWidget {
   const MoreAppsScreen({super.key});
 
@@ -45,6 +47,7 @@ class MoreAppsScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: bgColor,
+      bottomNavigationBar: const BottomBannerAd(),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),

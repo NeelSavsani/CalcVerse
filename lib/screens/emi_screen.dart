@@ -2,7 +2,11 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../utils/history_item.dart';
+import '../utils/history_store.dart';
 import '../widgets/app_drawer.dart';
+import '../widgets/bottom_banner_ad.dart';
+import '../widgets/calculate_button.dart';
 
 enum _TenurePeriod {
   year('Year'),
@@ -49,6 +53,32 @@ class _EmiScreenState extends State<EmiScreen> {
 
   _TenurePeriod selectedPeriod = _TenurePeriod.year;
   bool isPeriodMenuOpen = false;
+  bool _hasCalculated = false;
+  bool _didRestoreHistory = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_didRestoreHistory) {
+      return;
+    }
+    _didRestoreHistory = true;
+    final Object? args = ModalRoute.of(context)?.settings.arguments;
+    if (args is HistoryItem && args.mode == HistoryMode.emi) {
+      final Map<String, dynamic> inputs = args.inputs;
+      principalController.text = inputs['principal'] as String? ?? '';
+      rateController.text = inputs['rate'] as String? ?? '';
+      tenureController.text = inputs['tenure'] as String? ?? '';
+      final String? periodName = inputs['period'] as String?;
+      if (periodName != null) {
+        selectedPeriod = _TenurePeriod.values.firstWhere(
+          (p) => p.name == periodName,
+          orElse: () => _TenurePeriod.year,
+        );
+      }
+      _hasCalculated = _calculateEmiData() != null;
+    }
+  }
 
   @override
   void dispose() {
@@ -65,7 +95,40 @@ class _EmiScreenState extends State<EmiScreen> {
       rateController.clear();
       tenureController.clear();
       selectedPeriod = _TenurePeriod.year;
+      _hasCalculated = false;
     });
+  }
+
+  void _calculateAndSave() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final data = _calculateEmiData();
+    setState(() => _hasCalculated = data != null);
+    if (data == null) {
+      return;
+    }
+    final String principalRaw = principalController.text.trim();
+    final String rateRaw = rateController.text.trim();
+    final String tenureRaw = tenureController.text.trim();
+    final String unitShort =
+        selectedPeriod == _TenurePeriod.year ? 'Yr' : 'Mo';
+    HistoryStore.instance.add(
+      HistoryItem(
+        mode: HistoryMode.emi,
+        expression:
+            '${_formatInr(data.principal)} • $rateRaw% • $tenureRaw $unitShort',
+        displayExpression:
+            '${_formatInr(data.principal)} • $rateRaw% • $tenureRaw $unitShort',
+        result: _formatInr(data.emi),
+        displayResult: '${_formatInr(data.emi)} / mo',
+        timestamp: DateTime.now(),
+        inputs: {
+          'principal': principalRaw,
+          'rate': rateRaw,
+          'tenure': tenureRaw,
+          'period': selectedPeriod.name,
+        },
+      ),
+    );
   }
 
   String _formatInr(double value) {
@@ -272,7 +335,11 @@ class _EmiScreenState extends State<EmiScreen> {
                 vertical: 14,
               ),
             ),
-            onChanged: (_) => setState(() {}),
+            onChanged: (_) {
+              if (_hasCalculated) {
+                setState(() => _hasCalculated = false);
+              }
+            },
           ),
         ),
       ],
@@ -359,7 +426,7 @@ class _EmiScreenState extends State<EmiScreen> {
     final Color clearBtnText =
         isDark ? const Color(0xFFFB7185) : const Color(0xFFDC2626);
 
-    final data = _calculateEmiData();
+    final data = _hasCalculated ? _calculateEmiData() : null;
     final double principalShare =
         data != null && data.total > 0 ? data.principal / data.total : 0;
 
@@ -370,6 +437,7 @@ class _EmiScreenState extends State<EmiScreen> {
       drawer: const AppDrawer(
         currentRoute: AppDrawer.emiRoute,
       ),
+      bottomNavigationBar: const BottomBannerAd(),
       body: SafeArea(
         child: SingleChildScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -411,14 +479,15 @@ class _EmiScreenState extends State<EmiScreen> {
                     ),
                   ),
                   _buildCircleIconButton(
-                    icon: isDark
-                        ? Icons.wb_sunny_outlined
-                        : Icons.dark_mode_outlined,
+                    icon: Icons.history,
                     bgColor: headerBtnBg,
                     borderColor: borderColor,
                     iconColor: primaryText,
-                    tooltip: 'Toggle theme',
-                    onTap: widget.toggleTheme,
+                    tooltip: 'History',
+                    onTap: () => Navigator.pushNamed(
+                      context,
+                      AppDrawer.historyRoute,
+                    ),
                   ),
                 ],
               ),
@@ -521,6 +590,7 @@ class _EmiScreenState extends State<EmiScreen> {
                                     setState(() {
                                       isPeriodMenuOpen = false;
                                       selectedPeriod = period;
+                                      _hasCalculated = false;
                                     });
                                   },
                                   itemBuilder: (context) {
@@ -621,6 +691,8 @@ class _EmiScreenState extends State<EmiScreen> {
                       ],
                     ),
                     const SizedBox(height: 14),
+                    CalculateButton(onPressed: _calculateAndSave),
+                    const SizedBox(height: 10),
                     SizedBox(
                       height: 46,
                       child: ElevatedButton(
