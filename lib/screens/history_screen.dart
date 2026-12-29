@@ -76,6 +76,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               isDark ? const Color(0xFF22D3EE) : const Color(0xFF0284C7),
         ),
       HistoryMode.scientific ||
+      HistoryMode.equation ||
       HistoryMode.gst ||
       HistoryMode.unit =>
         (

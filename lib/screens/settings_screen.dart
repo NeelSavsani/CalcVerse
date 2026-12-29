@@ -63,7 +63,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _openPrivacyPolicy() async {
     await _launchExternal(
-      Uri.parse('https://github.com'),
+      Uri.parse('https://neelsavsani.github.io/calcverse-privay-policy/'),
       'Could not open privacy policy link',
     );
   }

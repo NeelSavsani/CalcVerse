@@ -6,6 +6,7 @@ import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 import 'screens/data_screen.dart';
 import 'screens/emi_screen.dart';
+import 'screens/equation_screen.dart';
 import 'screens/geo_screen.dart';
 import 'screens/gst_screen.dart';
 import 'screens/home_screen.dart';
@@ -185,6 +186,13 @@ class _MyAppState
           toggleTheme:
           toggleTheme,
         ),
+
+        // EQUATION SOLVER
+
+        AppDrawer.equationRoute: (_) => EquationScreen(
+              isDark: isDark,
+              toggleTheme: toggleTheme,
+            ),
 
         // EMI
 

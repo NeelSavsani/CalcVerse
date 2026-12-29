@@ -5,6 +5,7 @@ class AppDrawer extends StatelessWidget {
   static const String basicCalculatorRoute = '/';
   static const String trigonometryRoute = '/trigonometry';
   static const String geometryRoute = '/geometry';
+  static const String equationRoute = '/equation';
   static const String emiRoute = '/emi';
   static const String gstRoute = '/gst';
   static const String dataRoute = '/data';
@@ -241,6 +242,16 @@ class AppDrawer extends StatelessWidget {
                         iconBgColor: tealBg,
                         title: 'Geometry',
                         routeName: geometryRoute,
+                        isDark: isDark,
+                        primaryText: primaryText,
+                      ),
+                      _buildDrawerTile(
+                        context: context,
+                        icon: Icons.square_foot_outlined,
+                        iconColor: purpleIcon,
+                        iconBgColor: purpleBg,
+                        title: 'Equation Solver',
+                        routeName: equationRoute,
                         isDark: isDark,
                         primaryText: primaryText,
                       ),

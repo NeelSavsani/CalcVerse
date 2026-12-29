@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:calculator_app/main.dart';
 import 'package:calculator_app/utils/calculator_logic.dart';
+import 'package:calculator_app/utils/equation_solver.dart';
 import 'package:calculator_app/utils/history_store.dart';
 import 'package:calculator_app/widgets/bottom_banner_ad.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
@@ -60,6 +61,7 @@ void main() {
     final screens = <String, String>{
       'Trigonometry': 'Trigonometry',
       'Geometry': 'Geometry',
+      'Equation Solver': 'Equation Solver',
       'EMI': 'EMI Calculator',
       'GST': 'GST Calculator',
       'Data': 'Data Converter',
@@ -780,5 +782,189 @@ void main() {
 
     expect(find.byKey(const Key('banner_ad_shimmer')), findsNothing);
     expect(find.text('Loaded Ad'), findsOneWidget);
+  });
+
+  test('equation solver handles linear systems and polynomials accurately', () {
+    // 3-variable system from mockup: solution is x=2, y=3, z=-1
+    final unique = solveLinearSystem([
+      [2, 1, -1, 8],
+      [-3, -1, 2, -11],
+      [-2, 1, 2, -3],
+    ]);
+    expect(unique.status, LinearStatus.unique);
+    expect(formatEquationNumber(unique.values[0]), '2');
+    expect(formatEquationNumber(unique.values[1]), '3');
+    expect(formatEquationNumber(unique.values[2]), '-1');
+
+    // No solution
+    final none = solveLinearSystem([
+      [1, 1, 2],
+      [2, 2, 5],
+    ]);
+    expect(none.status, LinearStatus.none);
+
+    // Infinite solutions
+    final inf = solveLinearSystem([
+      [1, 1, 2],
+      [2, 2, 4],
+    ]);
+    expect(inf.status, LinearStatus.infinite);
+
+    // Quadratic real roots: x^2 - 5x + 6 = 0 -> 3, 2
+    final quadReal = solvePolynomial([1, -5, 6])!;
+    expect(quadReal.badgeLabel, 'Real Roots');
+    expect(quadReal.roots.map(formatComplexRoot).toList(), ['3', '2']);
+
+    // Quadratic complex roots: x^2 + 1 = 0 -> i, -i
+    final quadComplex = solvePolynomial([1, 0, 1])!;
+    expect(quadComplex.badgeLabel, 'Complex Roots');
+    expect(quadComplex.roots.map(formatComplexRoot).toList(), ['i', '-i']);
+
+    // Cubic: x^3 - 6x^2 + 11x - 6 = 0 -> 3, 2, 1
+    final cubic = solvePolynomial([1, -6, 11, -6])!;
+    expect(cubic.badgeLabel, 'Real Roots');
+    expect(cubic.roots.map(formatComplexRoot).toList(), ['3', '2', '1']);
+  });
+
+  testWidgets('equation solver screen solves, saves history, and restores on Open',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 960);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+
+    await openScreen(tester, 'Equation Solver');
+
+    // No theme toggle button; has menu, history, and banner ad
+    expect(find.byIcon(Icons.wb_sunny_outlined), findsNothing);
+    expect(find.byIcon(Icons.dark_mode_outlined), findsNothing);
+    expect(find.byIcon(Icons.menu), findsOneWidget);
+    expect(find.byIcon(Icons.history), findsOneWidget);
+    expect(find.byType(BottomBannerAd), findsOneWidget);
+
+    // Enter 3-variable system from mockup
+    final linearInputs = find.byType(TextField);
+    final values = [
+      '2', '1', '-1', '8',
+      '-3', '-1', '2', '-11',
+      '-2', '1', '2', '-3',
+    ];
+    for (int i = 0; i < values.length; i++) {
+      await tester.enterText(linearInputs.at(i), values[i]);
+    }
+    await tester.ensureVisible(find.text('Calculate Roots'));
+    await tester.tap(find.text('Calculate Roots'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Unique Solution'), findsOneWidget);
+    expect(find.text('x'), findsOneWidget);
+    expect(find.text('y'), findsOneWidget);
+    expect(find.text('z'), findsOneWidget);
+    expect(HistoryStore.instance.items.length, 1);
+
+    // Switch to Polynomial tab and solve x^2 - 5x + 6 = 0
+    await tester.ensureVisible(find.text('Polynomial'));
+    await tester.tap(find.text('Polynomial'));
+    await tester.pumpAndSettle();
+
+    final polyInputs = find.byType(TextField);
+    await tester.enterText(polyInputs.at(0), '1');
+    await tester.enterText(polyInputs.at(1), '-5');
+    await tester.enterText(polyInputs.at(2), '6');
+    await tester.ensureVisible(find.text('Calculate Roots'));
+    await tester.tap(find.text('Calculate Roots'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('2 Real Roots'), findsOneWidget);
+    expect(find.text('x₁'), findsOneWidget);
+    expect(find.text('x₂'), findsOneWidget);
+    expect(find.text('Real'), findsNWidgets(2));
+    expect(HistoryStore.instance.items.length, 2);
+
+    // Open History and tap Open on the Linear entry (index 1 in reversed list)
+    await tester.ensureVisible(find.byIcon(Icons.history));
+    await tester.tap(find.byIcon(Icons.history));
+    await tester.pumpAndSettle();
+    expect(find.text('2 saved'), findsOneWidget);
+    expect(find.text('Equation'), findsNWidgets(2));
+
+    await tester.ensureVisible(find.text('Open').last);
+    await tester.tap(find.text('Open').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Equation Solver'), findsOneWidget);
+    expect(find.text('Unique Solution'), findsOneWidget);
+    expect(find.text('3 Variables (x, y, z)'), findsOneWidget);
+    expect(find.text('3 Equations'), findsNothing);
+    expect(find.text('4 Equations'), findsNothing);
+
+    // Open dropdown: only 2 Variables, 3 Variables, and Custom number (n)
+    await tester.ensureVisible(find.text('3 Variables (x, y, z)'));
+    await tester.tap(find.text('3 Variables (x, y, z)'));
+    await tester.pumpAndSettle();
+    expect(find.text('2 Variables (x, y)'), findsOneWidget);
+    expect(find.text('Custom number (n)'), findsOneWidget);
+    expect(find.text('4 Variables (x, y, z, w)'), findsNothing);
+
+    // Select Custom number (n) and enter 4
+    await tester.tap(find.text('Custom number (n)'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('custom_linear_n_field')), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('custom_linear_n_field')), '4');
+    await tester.pumpAndSettle();
+    expect(find.text('Equation 4'), findsOneWidget);
+    expect(find.text('x₁, x₂, x₃, x₄'), findsOneWidget);
+    expect(find.text('4 Equations'), findsNothing);
+
+    // No horizontal scrolling for wrapped equation boxes
+    expect(
+      find.byWidgetPredicate(
+        (w) =>
+            w is SingleChildScrollView &&
+            w.scrollDirection == Axis.horizontal,
+      ),
+      findsNothing,
+    );
+
+    // Max limit is 8 equations -> no popup, turns field red, disables inputs, shows toast
+    await tester.enterText(find.byKey(const Key('custom_linear_n_field')), '9');
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('Up to 8 equations are allowed.'), findsOneWidget);
+    final eqFields = find.byType(TextField);
+    // Index 0 is custom n field (stays enabled); equation fields (index 1+) are disabled
+    expect(tester.widget<TextField>(eqFields.at(0)).enabled, isNot(false));
+    expect(tester.widget<TextField>(eqFields.at(1)).enabled, isFalse);
+
+    // Changing back to 5 re-enables equation fields
+    await tester.enterText(find.byKey(const Key('custom_linear_n_field')), '5');
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(eqFields.at(1)).enabled, isTrue);
+    expect(find.text('Equation 5'), findsOneWidget);
+
+    // Polynomial custom degree limit: > 8 turns field red, disables coeffs, shows toast
+    await tester.ensureVisible(find.text('Polynomial'));
+    await tester.tap(find.text('Polynomial'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Degree 2: Quadratic (x²)'));
+    await tester.tap(find.text('Degree 2: Quadratic (x²)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Custom degree (n)'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('custom_poly_degree_field')), '9');
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('Up to degree 8 is allowed.'), findsOneWidget);
+    final polyFields = find.byType(TextField);
+    expect(tester.widget<TextField>(polyFields.at(0)).enabled, isNot(false));
+    expect(tester.widget<TextField>(polyFields.at(1)).enabled, isFalse);
+
+    await tester.enterText(find.byKey(const Key('custom_poly_degree_field')), '5');
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(polyFields.at(1)).enabled, isTrue);
+    expect(find.text('Coeff a (x⁵)'), findsOneWidget);
   });
 }

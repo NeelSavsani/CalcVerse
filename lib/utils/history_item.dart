@@ -5,6 +5,7 @@ enum HistoryMode {
   scientific('Scientific', AppDrawer.basicCalculatorRoute),
   trigonometry('Trigonometry', AppDrawer.trigonometryRoute),
   geometry('Geometry', AppDrawer.geometryRoute),
+  equation('Equation', AppDrawer.equationRoute),
   emi('EMI', AppDrawer.emiRoute),
   gst('GST', AppDrawer.gstRoute),
   data('Data', AppDrawer.dataRoute),
