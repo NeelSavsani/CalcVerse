@@ -10,11 +10,13 @@ import 'screens/equation_screen.dart';
 import 'screens/geo_screen.dart';
 import 'screens/gst_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/matrix_screen.dart';
 import 'screens/temperature_screen.dart';
 import 'screens/trigo_screen.dart';
 import 'screens/uni_screen.dart';
 import 'widgets/app_drawer.dart';
 import 'screens/age_screen.dart';
+import 'screens/base_screen.dart';
 import 'screens/bmi_screen.dart';
 import 'screens/history_screen.dart';
 import 'screens/settings_screen.dart';
@@ -194,6 +196,13 @@ class _MyAppState
               toggleTheme: toggleTheme,
             ),
 
+        // MATRIX CALCULATOR
+
+        AppDrawer.matrixRoute: (_) => MatrixScreen(
+              isDark: isDark,
+              toggleTheme: toggleTheme,
+            ),
+
         // EMI
 
         AppDrawer.emiRoute:
@@ -252,6 +261,12 @@ class _MyAppState
           toggleTheme:
           toggleTheme,
         ),
+
+        //BASE CONVERTER
+        AppDrawer.baseRoute: (_) => BaseScreen(
+              isDark: isDark,
+              toggleTheme: toggleTheme,
+            ),
 
         //AGE CALCULATOR
         AppDrawer.ageRoute:

@@ -6,11 +6,13 @@ class AppDrawer extends StatelessWidget {
   static const String trigonometryRoute = '/trigonometry';
   static const String geometryRoute = '/geometry';
   static const String equationRoute = '/equation';
+  static const String matrixRoute = '/matrix';
   static const String emiRoute = '/emi';
   static const String gstRoute = '/gst';
   static const String dataRoute = '/data';
   static const String temperatureRoute = '/temperature';
   static const String unitRoute = '/unit';
+  static const String baseRoute = '/base';
   static const String ageRoute = '/age';
   static const String bmiRoute = '/bmi';
   static const String settingsRoute = '/settings';
@@ -255,6 +257,16 @@ class AppDrawer extends StatelessWidget {
                         isDark: isDark,
                         primaryText: primaryText,
                       ),
+                      _buildDrawerTile(
+                        context: context,
+                        icon: Icons.grid_on_rounded,
+                        iconColor: tealIcon,
+                        iconBgColor: tealBg,
+                        title: 'Matrix',
+                        routeName: matrixRoute,
+                        isDark: isDark,
+                        primaryText: primaryText,
+                      ),
 
                       _buildSectionHeader('FINANCE', mutedText),
                       _buildDrawerTile(
@@ -306,6 +318,16 @@ class AppDrawer extends StatelessWidget {
                         iconBgColor: purpleBg,
                         title: 'Unit',
                         routeName: unitRoute,
+                        isDark: isDark,
+                        primaryText: primaryText,
+                      ),
+                      _buildDrawerTile(
+                        context: context,
+                        icon: Icons.pin_outlined,
+                        iconColor: blueIcon,
+                        iconBgColor: blueBg,
+                        title: 'Base',
+                        routeName: baseRoute,
                         isDark: isDark,
                         primaryText: primaryText,
                       ),

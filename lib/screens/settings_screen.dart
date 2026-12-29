@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../utils/history_store.dart';
 import '../widgets/app_drawer.dart';
 import '../widgets/bottom_banner_ad.dart';
 import 'more_apps_screen.dart';
@@ -23,6 +25,132 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   final GlobalKey<ScaffoldState> scaffoldKey = GlobalKey<ScaffoldState>();
+  String _appVersion = '—';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAppVersion();
+  }
+
+  Future<void> _loadAppVersion() async {
+    try {
+      final PackageInfo info = await PackageInfo.fromPlatform();
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _appVersion = info.buildNumber.isNotEmpty
+            ? '${info.version} (${info.buildNumber})'
+            : info.version;
+      });
+    } catch (_) {
+      // Keep placeholder if platform package info is unavailable until rebuild.
+    }
+  }
+
+  Future<void> _confirmClearHistory({
+    required Color cardColor,
+    required Color borderColor,
+    required Color primaryText,
+    required Color mutedText,
+    required Color clearBg,
+    required Color clearBorder,
+    required Color clearText,
+  }) async {
+    await HistoryStore.instance.load();
+    if (!mounted) {
+      return;
+    }
+
+    if (HistoryStore.instance.items.isEmpty) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('History is already empty'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      return;
+    }
+
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          backgroundColor: cardColor,
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: BorderSide(color: borderColor, width: 1),
+          ),
+          title: Text(
+            'Clear History?',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: primaryText,
+            ),
+          ),
+          content: Text(
+            'Do you want to delete all saved calculations?',
+            style: TextStyle(
+              fontSize: 14,
+              color: mutedText,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(
+                'No',
+                style: TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w600,
+                  color: mutedText,
+                ),
+              ),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: clearBg,
+                foregroundColor: clearText,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: BorderSide(color: clearBorder, width: 1),
+                ),
+              ),
+              child: const Text(
+                'Yes',
+                style: TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed == true && mounted) {
+      await HistoryStore.instance.clear();
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('History cleared'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+    }
+  }
 
   String _themeModeLabel(ThemeMode mode) {
     return switch (mode) {
@@ -205,6 +333,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final Color purpleBg =
         isDark ? const Color(0xFF282050) : const Color(0xFFEDE9FE);
 
+    final Color clearBtnBg =
+        isDark ? const Color(0xFF3A1F2E) : const Color(0xFFFEE2E2);
+    final Color clearBtnBorder =
+        isDark ? const Color(0xFF562C42) : const Color(0xFFFECACA);
+    final Color clearBtnText =
+        isDark ? const Color(0xFFFB7185) : const Color(0xFFDC2626);
+
     final List<({
       String title,
       IconData icon,
@@ -378,6 +513,57 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                     ],
                   ],
+                ),
+              ),
+
+              const SizedBox(height: 16),
+
+              // CLEAR HISTORY BUTTON
+              SizedBox(
+                height: 48,
+                child: ElevatedButton.icon(
+                  onPressed: () => _confirmClearHistory(
+                    cardColor: cardColor,
+                    borderColor: borderColor,
+                    primaryText: primaryText,
+                    mutedText: mutedText,
+                    clearBg: clearBtnBg,
+                    clearBorder: clearBtnBorder,
+                    clearText: clearBtnText,
+                  ),
+                  icon: const Icon(Icons.delete_outline_rounded, size: 19),
+                  label: const Text(
+                    'Clear History',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: clearBtnBg,
+                    foregroundColor: clearBtnText,
+                    elevation: 2,
+                    shadowColor: Colors.black.withValues(alpha: 0.25),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      side: BorderSide(color: clearBtnBorder, width: 1.5),
+                    ),
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 22),
+
+              // APP VERSION
+              Center(
+                child: Text(
+                  'Version $_appVersion',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: mutedText,
+                  ),
                 ),
               ),
             ],

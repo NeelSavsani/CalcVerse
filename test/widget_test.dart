@@ -1,18 +1,29 @@
 import 'dart:async';
 
 import 'package:calculator_app/main.dart';
+import 'package:calculator_app/utils/base_converter.dart';
 import 'package:calculator_app/utils/calculator_logic.dart';
 import 'package:calculator_app/utils/equation_solver.dart';
+import 'package:calculator_app/utils/history_item.dart';
 import 'package:calculator_app/utils/history_store.dart';
+import 'package:calculator_app/utils/matrix_math.dart';
 import 'package:calculator_app/widgets/bottom_banner_ad.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    PackageInfo.setMockInitialValues(
+      appName: 'CalcVerse',
+      packageName: 'com.neelsavsani.calcverse',
+      version: '1.0.0',
+      buildNumber: '1',
+      buildSignature: '',
+    );
     HistoryStore.instance.resetForTesting();
     await HistoryStore.instance.load();
   });
@@ -62,11 +73,13 @@ void main() {
       'Trigonometry': 'Trigonometry',
       'Geometry': 'Geometry',
       'Equation Solver': 'Equation Solver',
+      'Matrix': 'Matrix Calculator',
       'EMI': 'EMI Calculator',
       'GST': 'GST Calculator',
       'Data': 'Data Converter',
       'Temperature': 'Temperature',
       'Unit': 'Unit Converter',
+      'Base': 'Base Converter',
       'Age': 'Age Calculator',
       'BMI': 'BMI Calculator',
       'Settings': 'Settings',
@@ -560,6 +573,39 @@ void main() {
     await tester.tap(find.text('More Apps'));
     await tester.pumpAndSettle();
     expect(find.text('SamVibhag'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+    await tester.pumpAndSettle();
+
+    // Dynamic version fetched from PackageInfo appears centered at bottom
+    expect(find.text('Version 1.0.0 (1)'), findsOneWidget);
+
+    // Clear History button confirms and clears saved history
+    await HistoryStore.instance.add(
+      HistoryItem(
+        mode: HistoryMode.basic,
+        expression: '2+2',
+        displayExpression: '2+2',
+        result: '4',
+        displayResult: '4',
+        timestamp: DateTime.now(),
+      ),
+    );
+    expect(HistoryStore.instance.items.length, 1);
+
+    await tester.ensureVisible(find.text('Clear History'));
+    await tester.tap(find.text('Clear History'));
+    await tester.pumpAndSettle();
+    expect(find.text('Clear History?'), findsOneWidget);
+    await tester.tap(find.text('No'));
+    await tester.pumpAndSettle();
+    expect(HistoryStore.instance.items.length, 1);
+
+    await tester.tap(find.text('Clear History'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Yes'));
+    await tester.pumpAndSettle();
+    expect(HistoryStore.instance.items.length, 0);
+    expect(find.text('History cleared'), findsOneWidget);
   });
 
   testWidgets('history screen Open restores calculation and Clear All confirms',
@@ -966,5 +1012,208 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(polyFields.at(1)).enabled, isTrue);
     expect(find.text('Coeff a (x⁵)'), findsOneWidget);
+  });
+
+  test('matrix math matches mockup values for all operations', () {
+    const Matrix a = [
+      [2, 4],
+      [3, 5],
+    ];
+    const Matrix b = [
+      [1, 2],
+      [3, 4],
+    ];
+
+    expect(addMatrices(a, b), [
+      [3.0, 6.0],
+      [6.0, 9.0],
+    ]);
+    expect(subtractMatrices(a, b), [
+      [1.0, 2.0],
+      [0.0, 1.0],
+    ]);
+    expect(multiplyMatrices(a, b), [
+      [14.0, 20.0],
+      [18.0, 26.0],
+    ]);
+    expect(transposeMatrix(a), [
+      [2.0, 3.0],
+      [4.0, 5.0],
+    ]);
+    expect(matrixDeterminant(a), -2.0);
+    expect(adjointMatrix(a), [
+      [5.0, -4.0],
+      [-3.0, 2.0],
+    ]);
+    expect(inverseMatrix(a), [
+      [-2.5, 2.0],
+      [1.5, -1.0],
+    ]);
+    expect(
+      inverseMatrix([
+        [1, 2],
+        [2, 4],
+      ]),
+      isNull,
+    );
+  });
+
+  testWidgets('matrix screen calculates, saves history, and restores on Open',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 960);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+
+    await openScreen(tester, 'Matrix');
+
+    // No theme toggle; has menu, history, and banner ad
+    expect(find.byIcon(Icons.wb_sunny_outlined), findsNothing);
+    expect(find.byIcon(Icons.dark_mode_outlined), findsNothing);
+    expect(find.byIcon(Icons.menu), findsOneWidget);
+    expect(find.byIcon(Icons.history), findsOneWidget);
+    expect(find.byType(BottomBannerAd), findsOneWidget);
+
+    // Fill Matrix A = [[2,4],[3,5]], B = [[1,2],[3,4]]
+    final inputs = find.byType(TextField);
+    final vals = ['2', '4', '3', '5', '1', '2', '3', '4'];
+    for (int i = 0; i < vals.length; i++) {
+      await tester.enterText(inputs.at(i), vals[i]);
+    }
+    await tester.ensureVisible(find.text('Calculate'));
+    await tester.tap(find.text('Calculate'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Result'), findsOneWidget);
+    expect(find.text('9'), findsOneWidget);
+    expect(find.text('6'), findsNWidgets(2));
+    expect(HistoryStore.instance.items.length, 1);
+
+    // Switch to Determinant (det(A)) -> -2
+    await tester.ensureVisible(find.text('Addition (A + B)'));
+    await tester.tap(find.text('Addition (A + B)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Dot Product (A · B)'), findsNothing);
+    expect(find.text('Cross Product (A × B)'), findsNothing);
+    await tester.tap(find.text('Determinant (det(A))'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Calculate'));
+    await tester.tap(find.text('Calculate'));
+    await tester.pumpAndSettle();
+    expect(find.text('Scalar'), findsOneWidget);
+    expect(find.text('-2'), findsOneWidget);
+    expect(HistoryStore.instance.items.length, 2);
+
+    // Open History and restore the Addition entry
+    await tester.ensureVisible(find.byIcon(Icons.history));
+    await tester.tap(find.byIcon(Icons.history));
+    await tester.pumpAndSettle();
+    expect(find.text('2 saved'), findsOneWidget);
+    expect(find.text('Matrix'), findsNWidgets(2));
+
+    await tester.ensureVisible(find.text('Open').last);
+    await tester.tap(find.text('Open').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Matrix Calculator'), findsOneWidget);
+    expect(find.text('Addition (A + B)'), findsOneWidget);
+    expect(find.text('Result'), findsOneWidget);
+    expect(find.text('9'), findsOneWidget);
+  });
+
+  test('base converter converts accurately across all 7 systems', () {
+    // Matches mockup for Decimal 45
+    final dec = convertBase(NumberSystem.decimal, '45');
+    expect(dec.isValid, isTrue);
+    expect(dec.values[NumberSystem.binary], '101101');
+    expect(dec.values[NumberSystem.octal], '55');
+    expect(dec.values[NumberSystem.hex], '2D');
+    expect(dec.values[NumberSystem.bcd], '0100 0101');
+    expect(dec.values[NumberSystem.excess3], '0111 1000');
+    expect(dec.values[NumberSystem.gray], '111011');
+
+    // Round-trip every system back to decimal 45
+    expect(
+      convertBase(NumberSystem.binary, '101101').values[NumberSystem.decimal],
+      '45',
+    );
+    expect(
+      convertBase(NumberSystem.octal, '55').values[NumberSystem.decimal],
+      '45',
+    );
+    expect(
+      convertBase(NumberSystem.hex, '2d').values[NumberSystem.decimal],
+      '45',
+    );
+    expect(
+      convertBase(NumberSystem.bcd, '0100 0101').values[NumberSystem.decimal],
+      '45',
+    );
+    expect(
+      convertBase(NumberSystem.excess3, '0111 1000')
+          .values[NumberSystem.decimal],
+      '45',
+    );
+    expect(
+      convertBase(NumberSystem.gray, '111011').values[NumberSystem.decimal],
+      '45',
+    );
+
+    // Invalid inputs
+    expect(convertBase(NumberSystem.binary, '102').isValid, isFalse);
+    expect(convertBase(NumberSystem.octal, '89').isValid, isFalse);
+    expect(convertBase(NumberSystem.hex, '2G').isValid, isFalse);
+    expect(convertBase(NumberSystem.bcd, '1010').isValid, isFalse);
+    expect(convertBase(NumberSystem.excess3, '0010').isValid, isFalse);
+  });
+
+  testWidgets('base converter screen converts, saves history, and restores on Open',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 960);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+
+    await openScreen(tester, 'Base');
+
+    // Header has menu + history, no theme toggle; banner ad present
+    expect(find.byIcon(Icons.wb_sunny_outlined), findsNothing);
+    expect(find.byIcon(Icons.dark_mode_outlined), findsNothing);
+    expect(find.byIcon(Icons.menu), findsOneWidget);
+    expect(find.byIcon(Icons.history), findsOneWidget);
+    expect(find.byType(BottomBannerAd), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), '45');
+    await tester.ensureVisible(find.text('Calculate'));
+    await tester.tap(find.text('Calculate'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Conversion Results'), findsOneWidget);
+    expect(find.text('101101'), findsOneWidget);
+    expect(find.text('55'), findsOneWidget);
+    expect(find.text('2D'), findsOneWidget);
+    expect(find.text('0100 0101'), findsOneWidget);
+    expect(find.text('0111 1000'), findsOneWidget);
+    expect(find.text('111011'), findsOneWidget);
+    expect(HistoryStore.instance.items.length, 1);
+
+    // Open History and restore the Base entry
+    await tester.ensureVisible(find.byIcon(Icons.history));
+    await tester.tap(find.byIcon(Icons.history));
+    await tester.pumpAndSettle();
+    expect(find.text('1 saved'), findsOneWidget);
+    expect(find.text('Base'), findsOneWidget);
+
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(find.text('Base Converter'), findsOneWidget);
+    expect(find.text('101101'), findsOneWidget);
+    expect(find.text('0111 1000'), findsOneWidget);
   });
 }
