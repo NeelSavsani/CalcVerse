@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
+import 'screens/currency_screen.dart';
 import 'screens/data_screen.dart';
 import 'screens/emi_screen.dart';
 import 'screens/equation_screen.dart';
@@ -11,6 +12,7 @@ import 'screens/geo_screen.dart';
 import 'screens/gst_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/matrix_screen.dart';
+import 'screens/polar_screen.dart';
 import 'screens/temperature_screen.dart';
 import 'screens/trigo_screen.dart';
 import 'screens/uni_screen.dart';
@@ -203,6 +205,13 @@ class _MyAppState
               toggleTheme: toggleTheme,
             ),
 
+        // REC TO POLAR
+
+        AppDrawer.polarRoute: (_) => PolarScreen(
+              isDark: isDark,
+              toggleTheme: toggleTheme,
+            ),
+
         // EMI
 
         AppDrawer.emiRoute:
@@ -264,6 +273,12 @@ class _MyAppState
 
         //BASE CONVERTER
         AppDrawer.baseRoute: (_) => BaseScreen(
+              isDark: isDark,
+              toggleTheme: toggleTheme,
+            ),
+
+        //CURRENCY CONVERTER
+        AppDrawer.currencyRoute: (_) => CurrencyScreen(
               isDark: isDark,
               toggleTheme: toggleTheme,
             ),

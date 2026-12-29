@@ -68,7 +68,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
       HistoryMode.basic ||
       HistoryMode.emi ||
       HistoryMode.data ||
-      HistoryMode.temperature =>
+      HistoryMode.temperature ||
+      HistoryMode.currency =>
         (
           bg: isDark ? const Color(0xFF0C3B47) : const Color(0xFFCCFBF1),
           text: isDark ? const Color(0xFF2DD4BF) : const Color(0xFF0F766E),
@@ -89,6 +90,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
       HistoryMode.trigonometry ||
       HistoryMode.geometry ||
       HistoryMode.matrix ||
+      HistoryMode.polar ||
       HistoryMode.age ||
       HistoryMode.bmi =>
         (

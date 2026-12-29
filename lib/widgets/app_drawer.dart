@@ -7,12 +7,14 @@ class AppDrawer extends StatelessWidget {
   static const String geometryRoute = '/geometry';
   static const String equationRoute = '/equation';
   static const String matrixRoute = '/matrix';
+  static const String polarRoute = '/polar';
   static const String emiRoute = '/emi';
   static const String gstRoute = '/gst';
   static const String dataRoute = '/data';
   static const String temperatureRoute = '/temperature';
   static const String unitRoute = '/unit';
   static const String baseRoute = '/base';
+  static const String currencyRoute = '/currency';
   static const String ageRoute = '/age';
   static const String bmiRoute = '/bmi';
   static const String settingsRoute = '/settings';
@@ -267,6 +269,16 @@ class AppDrawer extends StatelessWidget {
                         isDark: isDark,
                         primaryText: primaryText,
                       ),
+                      _buildDrawerTile(
+                        context: context,
+                        icon: Icons.radar_rounded,
+                        iconColor: blueIcon,
+                        iconBgColor: blueBg,
+                        title: 'Rec to Polar',
+                        routeName: polarRoute,
+                        isDark: isDark,
+                        primaryText: primaryText,
+                      ),
 
                       _buildSectionHeader('FINANCE', mutedText),
                       _buildDrawerTile(
@@ -331,6 +343,16 @@ class AppDrawer extends StatelessWidget {
                         isDark: isDark,
                         primaryText: primaryText,
                       ),
+                      _buildDrawerTile(
+                        context: context,
+                        icon: Icons.currency_exchange_rounded,
+                        iconColor: tealIcon,
+                        iconBgColor: tealBg,
+                        title: 'Currency',
+                        routeName: currencyRoute,
+                        isDark: isDark,
+                        primaryText: primaryText,
+                      ),
 
                       _buildSectionHeader('HEALTH & AGE', mutedText),
                       _buildDrawerTile(
@@ -364,20 +386,6 @@ class AppDrawer extends StatelessWidget {
                         primaryText: primaryText,
                       ),
                     ],
-                  ),
-                ),
-              ),
-
-              // FOOTER
-              Divider(height: 1, thickness: 1, color: borderColor),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
-                child: Text(
-                  'v1.0',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: mutedText,
                   ),
                 ),
               ),

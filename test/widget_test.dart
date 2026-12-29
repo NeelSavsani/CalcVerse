@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:calculator_app/main.dart';
+import 'package:calculator_app/screens/currency_screen.dart';
 import 'package:calculator_app/utils/base_converter.dart';
 import 'package:calculator_app/utils/calculator_logic.dart';
+import 'package:calculator_app/utils/currency_data.dart';
 import 'package:calculator_app/utils/equation_solver.dart';
 import 'package:calculator_app/utils/history_item.dart';
 import 'package:calculator_app/utils/history_store.dart';
@@ -74,12 +76,14 @@ void main() {
       'Geometry': 'Geometry',
       'Equation Solver': 'Equation Solver',
       'Matrix': 'Matrix Calculator',
+      'Rec to Polar': 'Rec to Polar',
       'EMI': 'EMI Calculator',
       'GST': 'GST Calculator',
       'Data': 'Data Converter',
       'Temperature': 'Temperature',
       'Unit': 'Unit Converter',
       'Base': 'Base Converter',
+      'Currency': 'Currency Converter',
       'Age': 'Age Calculator',
       'BMI': 'BMI Calculator',
       'Settings': 'Settings',
@@ -88,6 +92,11 @@ void main() {
 
     for (final entry in screens.entries) {
       await openScreen(tester, entry.key);
+      // Dismiss offline rate alert when opening Currency screen in test env
+      if (entry.key == 'Currency' && find.text('OK').evaluate().isNotEmpty) {
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+      }
       expect(find.text(entry.value), findsWidgets);
       expect(find.byIcon(Icons.wb_sunny_outlined), findsNothing);
       expect(find.byIcon(Icons.dark_mode_outlined), findsNothing);
@@ -712,7 +721,7 @@ void main() {
         tester.state<ScaffoldState>(find.byType(Scaffold).first);
     scaffoldState.openDrawer();
     await tester.pumpAndSettle();
-    expect(find.text('v1.0'), findsOneWidget);
+    expect(find.text('v1.0'), findsNothing);
     expect(find.byIcon(Icons.history_rounded), findsNothing);
     scaffoldState.closeDrawer();
     await tester.pumpAndSettle();
@@ -1215,5 +1224,247 @@ void main() {
     expect(find.text('Base Converter'), findsOneWidget);
     expect(find.text('101101'), findsOneWidget);
     expect(find.text('0111 1000'), findsOneWidget);
+  });
+
+  test('currency converter matches mockup values for 100 USD', () {
+    final rates = defaultUsdRates();
+    expect(
+      formatCurrencyAmount(
+        convertCurrencyAmount(
+          amount: 100,
+          fromCode: 'USD',
+          toCode: 'EUR',
+          usdRates: rates,
+        ),
+        currencyByCode('EUR'),
+      ),
+      '€92.00',
+    );
+    expect(
+      formatCurrencyAmount(
+        convertCurrencyAmount(
+          amount: 100,
+          fromCode: 'USD',
+          toCode: 'GBP',
+          usdRates: rates,
+        ),
+        currencyByCode('GBP'),
+      ),
+      '£79.00',
+    );
+    expect(
+      formatCurrencyAmount(
+        convertCurrencyAmount(
+          amount: 100,
+          fromCode: 'USD',
+          toCode: 'INR',
+          usdRates: rates,
+        ),
+        currencyByCode('INR'),
+      ),
+      '₹8,450.00',
+    );
+    expect(
+      formatCurrencyAmount(
+        convertCurrencyAmount(
+          amount: 100,
+          fromCode: 'USD',
+          toCode: 'JPY',
+          usdRates: rates,
+        ),
+        currencyByCode('JPY'),
+      ),
+      '¥15,420',
+    );
+    expect(
+      formatCurrencyAmount(
+        convertCurrencyAmount(
+          amount: 100,
+          fromCode: 'USD',
+          toCode: 'CAD',
+          usdRates: rates,
+        ),
+        currencyByCode('CAD'),
+      ),
+      r'C$140.00',
+    );
+  });
+
+  testWidgets('currency screen converts, hides top description/Base label, and restores on Open',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 960);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+
+    await openScreen(tester, 'Currency');
+
+    // Dismiss offline alert shown in test environment (no platform network)
+    if (find.text('OK').evaluate().isNotEmpty) {
+      expect(find.text('No Internet Connection'), findsOneWidget);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+    }
+
+    // No top description, no theme toggle, no Base: USD label; has menu, history, banner ad
+    expect(find.text('Convert between major global currencies.'), findsNothing);
+    expect(find.text('Base: USD'), findsNothing);
+    expect(find.byIcon(Icons.wb_sunny_outlined), findsNothing);
+    expect(find.byIcon(Icons.dark_mode_outlined), findsNothing);
+    expect(find.byIcon(Icons.menu), findsOneWidget);
+    expect(find.byIcon(Icons.history), findsOneWidget);
+    expect(find.byType(BottomBannerAd), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), '100');
+    await tester.ensureVisible(find.text('Convert'));
+    await tester.tap(find.text('Convert'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Popular Rates'), findsOneWidget);
+    expect(find.text('Base: USD'), findsNothing);
+    expect(find.text('€92.00'), findsNWidgets(2)); // To field + Popular Rates row
+    expect(find.text('£79.00'), findsOneWidget);
+    expect(find.text('₹8,450.00'), findsOneWidget);
+    expect(find.text('¥15,420'), findsOneWidget);
+    expect(find.text(r'C$140.00'), findsOneWidget);
+    expect(HistoryStore.instance.items.length, 1);
+
+    // Open History and restore Currency entry
+    await tester.ensureVisible(find.byIcon(Icons.history));
+    await tester.tap(find.byIcon(Icons.history));
+    await tester.pumpAndSettle();
+    expect(find.text('1 saved'), findsOneWidget);
+    expect(find.text('Currency'), findsOneWidget);
+
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    if (find.text('OK').evaluate().isNotEmpty) {
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('Currency Converter'), findsOneWidget);
+    expect(find.text('€92.00'), findsNWidgets(2));
+  });
+
+  testWidgets('currency screen shows last cached date when offline and fetches live when online',
+      (tester) async {
+    final cachedRates = defaultUsdRates()..['EUR'] = 0.85;
+    await saveCachedUsdRates(cachedRates, DateTime(2026, 12, 20));
+
+    // Offline case -> shows alert with last connection date and uses cached rate
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CurrencyScreen(
+          isDark: true,
+          toggleTheme: () {},
+          connectivityChecker: () async => [ConnectivityResult.none],
+          liveRatesFetcher: () async => null,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('No Internet Connection'), findsOneWidget);
+    expect(
+      find.text('Internet is not available. Rates are from 20 Dec 2026.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 USD = 0.8500 EUR'), findsOneWidget);
+
+    // Online case -> fetches live rates, no alert, updates rate and caches it
+    await tester.pumpWidget(
+      MaterialApp(
+        key: const ValueKey('online_currency'),
+        home: CurrencyScreen(
+          isDark: true,
+          toggleTheme: () {},
+          connectivityChecker: () async => [ConnectivityResult.wifi],
+          liveRatesFetcher: () async => defaultUsdRates()..['EUR'] = 0.91,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('No Internet Connection'), findsNothing);
+    expect(find.text('1 USD = 0.9100 EUR'), findsOneWidget);
+    final reloaded = await loadCachedUsdRates();
+    expect(reloaded.rates['EUR'], 0.91);
+    expect(reloaded.lastUpdated, isNotNull);
+  });
+
+  testWidgets('rec to polar converts both ways, hides description/(x,y), and restores on Open',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 960);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+
+    await openScreen(tester, 'Rec to Polar');
+
+    // No top description, no (x, y) badge, no theme toggle; has menu, history, banner ad
+    expect(
+      find.text('Convert Cartesian (x, y) and Polar (r, θ) coordinates.'),
+      findsNothing,
+    );
+    expect(find.text('(x, y)'), findsNothing);
+    expect(find.byIcon(Icons.wb_sunny_outlined), findsNothing);
+    expect(find.byIcon(Icons.dark_mode_outlined), findsNothing);
+    expect(find.byIcon(Icons.menu), findsOneWidget);
+    expect(find.byIcon(Icons.history), findsOneWidget);
+    expect(find.byType(BottomBannerAd), findsOneWidget);
+
+    // Rec -> Polar: (3, 4) -> r=5, θ=53.1301°, Quadrant I
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), '3');
+    await tester.enterText(fields.at(1), '4');
+    await tester.ensureVisible(find.text('Calculate'));
+    await tester.tap(find.text('Calculate'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('5'), findsOneWidget);
+    expect(find.text('53.1301°'), findsOneWidget);
+    expect(find.text('Quadrant I'), findsOneWidget);
+    expect(find.text('5 ∠ 53.1301°'), findsOneWidget);
+    expect(find.text('Coordinate Plane'), findsOneWidget);
+    expect(HistoryStore.instance.items.length, 1);
+
+    // Polar -> Rec: (5, 53.1301°) -> x=3, y=4, 3 + 4i
+    await tester.ensureVisible(find.text('Polar → Rec'));
+    await tester.tap(find.text('Polar → Rec'));
+    await tester.pumpAndSettle();
+    final pFields = find.byType(TextField);
+    await tester.enterText(pFields.at(0), '5');
+    await tester.enterText(pFields.at(1), '53.1301');
+    await tester.ensureVisible(find.text('Calculate'));
+    await tester.tap(find.text('Calculate'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('3'), findsOneWidget);
+    expect(find.text('4'), findsOneWidget);
+    expect(find.text('3 + 4i'), findsOneWidget);
+    expect(HistoryStore.instance.items.length, 2);
+
+    // Open History and restore Rec -> Polar entry
+    await tester.ensureVisible(find.byIcon(Icons.history));
+    await tester.tap(find.byIcon(Icons.history));
+    await tester.pumpAndSettle();
+    expect(find.text('2 saved'), findsOneWidget);
+    expect(find.text('Rec/Polar'), findsNWidgets(2));
+
+    await tester.ensureVisible(find.text('Open').last);
+    await tester.tap(find.text('Open').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Rec to Polar'), findsOneWidget);
+    expect(find.text('5 ∠ 53.1301°'), findsOneWidget);
+    expect(find.text('Quadrant I'), findsOneWidget);
   });
 }

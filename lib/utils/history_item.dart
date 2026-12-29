@@ -7,12 +7,14 @@ enum HistoryMode {
   geometry('Geometry', AppDrawer.geometryRoute),
   equation('Equation', AppDrawer.equationRoute),
   matrix('Matrix', AppDrawer.matrixRoute),
+  polar('Rec/Polar', AppDrawer.polarRoute),
   emi('EMI', AppDrawer.emiRoute),
   gst('GST', AppDrawer.gstRoute),
   data('Data', AppDrawer.dataRoute),
   temperature('Temperature', AppDrawer.temperatureRoute),
   unit('Unit', AppDrawer.unitRoute),
   base('Base', AppDrawer.baseRoute),
+  currency('Currency', AppDrawer.currencyRoute),
   age('Age', AppDrawer.ageRoute),
   bmi('BMI', AppDrawer.bmiRoute);
 
