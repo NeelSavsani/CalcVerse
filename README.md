@@ -1,7 +1,7 @@
 # Calci
 
 <p align="center">
-  <img src="assets/images/Banner.png" alt="Calci Banner" width="100%" />
+  <img src="assets/images/Logo.png" alt="Calci Banner" width="100%" />
 </p>
 
 **Calci** is an all-in-one modern calculator and converter app built with Flutter. It brings basic and scientific calculations, trigonometry, geometry, equation solving, matrix operations, finance calculators, unit converters, and health & age tools into a single clean interface with **Dark**, **Light**, and **System default** themes, **persistent calculation history**, and **connectivity-aware banner ads**.
