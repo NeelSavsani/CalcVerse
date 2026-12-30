@@ -1,7 +1,7 @@
 # Calci
 
 <p align="center">
-  <img src="assets/images/Logo.png" alt="Calci Banner" width="100%" />
+  <img src="assets/images/Logo.png" alt="Calci Banner" width="50%" />
 </p>
 
 **Calci** is an all-in-one modern calculator and converter app built with Flutter. It brings basic and scientific calculations, trigonometry, geometry, equation solving, matrix operations, finance calculators, unit converters, and health & age tools into a single clean interface with **Dark**, **Light**, and **System default** themes, **persistent calculation history**, and **connectivity-aware banner ads**.
@@ -105,7 +105,7 @@ lib/
 ## Tech Stack
 
 - **Flutter** (Dart SDK `^3.10.7`)
-- **Android Package Name**: `com.neelsavsani.calcverse`
+- **Android Package Name**: `com.neelsavsani.calci`
 - [`math_expressions`](https://pub.dev/packages/math_expressions) — Expression parsing & evaluation
 - [`shared_preferences`](https://pub.dev/packages/shared_preferences) — Persistent local history storage
 - [`google_mobile_ads`](https://pub.dev/packages/google_mobile_ads) — Bottom banner ads

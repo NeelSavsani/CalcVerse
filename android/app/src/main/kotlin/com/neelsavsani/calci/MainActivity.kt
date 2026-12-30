@@ -1,4 +1,4 @@
-package com.neelsavsani.calcverse
+package com.neelsavsani.calci
 
 import io.flutter.embedding.android.FlutterActivity
 

@@ -21,7 +21,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     PackageInfo.setMockInitialValues(
       appName: 'Calci',
-      packageName: 'com.neelsavsani.calcverse',
+      packageName: 'com.neelsavsani.calci',
       version: '1.0.0',
       buildNumber: '1',
       buildSignature: '',
