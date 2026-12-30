@@ -192,7 +192,7 @@ class AppDrawer extends StatelessWidget {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        'CalcVerse',
+                        'Calci',
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 18,

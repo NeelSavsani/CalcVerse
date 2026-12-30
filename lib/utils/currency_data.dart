@@ -21,7 +21,7 @@ class CurrencyInfo {
 }
 
 /// Built-in reference rates (1 USD base) so the converter works offline
-/// immediately and matches the CalcVerse mockup values.
+/// immediately and matches the Calci mockup values.
 const List<CurrencyInfo> kCurrencies = [
   CurrencyInfo(code: 'USD', name: 'US Dollar', symbol: r'$', usdRate: 1.0),
   CurrencyInfo(code: 'EUR', name: 'Euro', symbol: '€', usdRate: 0.92),

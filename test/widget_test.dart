@@ -20,7 +20,7 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     PackageInfo.setMockInitialValues(
-      appName: 'CalcVerse',
+      appName: 'Calci',
       packageName: 'com.neelsavsani.calcverse',
       version: '1.0.0',
       buildNumber: '1',
@@ -300,7 +300,7 @@ void main() {
     await tester.pumpWidget(const MyApp());
     await tester.pumpAndSettle();
 
-    expect(find.text('CalcVerse'), findsOneWidget);
+    expect(find.text('Calci'), findsOneWidget);
     expect(find.text('Basic'), findsOneWidget);
     expect(find.text('Standard'), findsNothing);
     expect(find.text('Live Preview'), findsNothing);

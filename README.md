@@ -1,10 +1,10 @@
-# CalcVerse
+# Calci
 
 <p align="center">
-  <img src="assets/images/Banner.png" alt="CalcVerse Banner" width="100%" />
+  <img src="assets/images/Banner.png" alt="Calci Banner" width="100%" />
 </p>
 
-**CalcVerse** is an all-in-one modern calculator and converter app built with Flutter. It brings basic and scientific calculations, trigonometry, geometry, equation solving, matrix operations, finance calculators, unit converters, and health & age tools into a single clean interface with **Dark**, **Light**, and **System default** themes, **persistent calculation history**, and **connectivity-aware banner ads**.
+**Calci** is an all-in-one modern calculator and converter app built with Flutter. It brings basic and scientific calculations, trigonometry, geometry, equation solving, matrix operations, finance calculators, unit converters, and health & age tools into a single clean interface with **Dark**, **Light**, and **System default** themes, **persistent calculation history**, and **connectivity-aware banner ads**.
 
 ---
 
@@ -55,11 +55,11 @@
 
 ### Settings
 - **Theme** — Choose between **System default**, **Dark**, and **Light**.
-- **Feedback** — Opens the email app pre-filled to `neelsavsani7@gmail.com` with subject `FeedBack regarding CalcVerse`.
+- **Feedback** — Opens the email app pre-filled to `neelsavsani7@gmail.com` with subject `FeedBack regarding Calci`.
 - **Rate Us** — Placeholder (`Feature coming soon`).
 - **More Apps** — Showcases **SamVibhag** with link to Google Play Store.
 - **Privacy and Policy** — Opens external policy link.
-- **Share App** — Shares CalcVerse via the native share sheet.
+- **Share App** — Shares Calci via the native share sheet.
 
 ---
 

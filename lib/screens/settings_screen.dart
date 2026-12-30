@@ -184,7 +184,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final Uri emailUri = Uri(
       scheme: 'mailto',
       path: 'neelsavsani7@gmail.com',
-      query: 'subject=${Uri.encodeComponent('FeedBack regarding CalcVerse')}',
+      query: 'subject=${Uri.encodeComponent('FeedBack regarding Calci')}',
     );
     await _launchExternal(emailUri, 'Could not open email app');
   }
@@ -199,9 +199,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _shareApp() async {
     await SharePlus.instance.share(
       ShareParams(
-        subject: 'CalcVerse',
+        subject: 'Calci',
         text:
-            'Check out CalcVerse — an all-in-one calculator with Basic, Scientific, Trigonometry, Geometry, EMI, GST, and converters!',
+            'Check out Calci — an all-in-one calculator with Basic, Scientific, Trigonometry, Geometry, EMI, GST, and converters!',
       ),
     );
   }
